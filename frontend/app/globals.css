@@ -1,0 +1,244 @@
+@import "tailwindcss";
+
+/* EVEREST MEBEL — Yagona dizayn tizimi tokenlari (Shop, ERP, Telegram Mini App).
+   Primary: Everest Red #E51D2A, Dark Red #B51220, Charcoal #202124.
+   Komponentlarda faqat semantik tokenlar ishlatiladi — Light va Dark bir xil sifatda ishlaydi. */
+@theme {
+  --font-sans: var(--font-manrope), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-manrope), system-ui, -apple-system, sans-serif;
+
+  /* Brend: ikkala mavzuda oq yozuv ustida 4.5:1+ kontrast */
+  --color-brand: #e51d2a;
+  --color-brand-press: #b51220;
+  --color-graphite: #202124;
+
+  /* Light default tokens */
+  --color-canvas: #f6f6f8;
+  --color-surface: #ffffff;
+  --color-raised: #ffffff;
+  --color-field: #ffffff;
+  --color-ink: #202124;
+  --color-muted: #686c75;
+  --color-line: #e7e7eb;
+  --color-edge: #d3d4da;
+  --color-subtle: #eeeef1;
+  --color-accent: #e51d2a;
+  --color-accent-deep: #b51220;
+  --color-accent-soft: #fdecee;
+  --color-shell: #202124;
+
+  /* Semantik va grafik palitrasi */
+  --color-teal: #008a70;
+  --color-teal-deep: #0f5c50;
+  --color-teal-soft: #dcf3ed;
+  --color-gold: #c98410;
+  --color-gold-deep: #7d4f04;
+  --color-gold-soft: #fdf0d5;
+  --color-sky: #3a7dbd;
+  --color-sky-deep: #1f5486;
+  --color-sky-soft: #e2eefa;
+  --color-success: #0d6b52;
+  --color-success-soft: #dcf3ea;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fbe9e7;
+
+  /* Radius va soya tizimi */
+  --radius-panel: 1.25rem;
+  --radius-card: 1rem;
+  --radius-control: 0.625rem;
+  --shadow-card: 0 1px 2px rgb(32 33 36 / 0.04), 0 10px 28px -18px rgb(32 33 36 / 0.14);
+  --shadow-lift: 0 4px 12px -2px rgb(32 33 36 / 0.08), 0 22px 44px -20px rgb(32 33 36 / 0.24);
+  --shadow-brand: 0 10px 26px -10px rgb(229 29 42 / 0.5);
+}
+
+/* Ham global html[data-theme="dark"], ham lokal [data-theme="dark"] konteynerlar (/dizayn) uchun ishlaydi. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+[data-theme] {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --color-canvas: #f6f6f8;
+  --color-surface: #ffffff;
+  --color-raised: #ffffff;
+  --color-field: #ffffff;
+  --color-ink: #202124;
+  --color-muted: #686c75;
+  --color-line: #e7e7eb;
+  --color-edge: #d3d4da;
+  --color-subtle: #eeeef1;
+  --color-accent: #e51d2a;
+  --color-accent-deep: #b51220;
+  --color-accent-soft: #fdecee;
+  --color-shell: #18191d;
+  --color-teal: #008a70;
+  --color-teal-deep: #0f5c50;
+  --color-teal-soft: #dcf3ed;
+  --color-gold: #c98410;
+  --color-gold-deep: #7d4f04;
+  --color-gold-soft: #fdf0d5;
+  --color-sky: #3a7dbd;
+  --color-sky-deep: #1f5486;
+  --color-sky-soft: #e2eefa;
+  --color-success: #0d6b52;
+  --color-success-soft: #dcf3ea;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fbe9e7;
+  --shadow-card: 0 1px 2px rgb(32 33 36 / 0.04), 0 10px 28px -18px rgb(32 33 36 / 0.14);
+  --shadow-lift: 0 4px 12px -2px rgb(32 33 36 / 0.08), 0 22px 44px -20px rgb(32 33 36 / 0.24);
+  --shadow-brand: 0 10px 26px -10px rgb(229 29 42 / 0.45);
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 0.7);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #121315;
+  --color-surface: #1c1e22;
+  --color-raised: #25282d;
+  --color-field: #17181b;
+  --color-ink: #ffffff;
+  --color-muted: #a6a8ae;
+  --color-line: #33363d;
+  --color-edge: #464a53;
+  --color-subtle: #262930;
+  --color-accent: #f02735;
+  --color-accent-deep: #ff8a92;
+  --color-accent-soft: #3b1a1f;
+  --color-shell: #16171a;
+  --color-teal: #1f9c82;
+  --color-teal-deep: #86dfca;
+  --color-teal-soft: #14352f;
+  --color-gold: #c98a1e;
+  --color-gold-deep: #f2cb7d;
+  --color-gold-soft: #372a12;
+  --color-sky: #4d90d0;
+  --color-sky-deep: #a9cff2;
+  --color-sky-soft: #182b3e;
+  --color-success: #63d2ab;
+  --color-success-soft: #14352c;
+  --color-danger: #ff938b;
+  --color-danger-soft: #3d1d1c;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 28px -18px rgb(0 0 0 / 0.65);
+  --shadow-lift: 0 8px 24px -6px rgb(0 0 0 / 0.65), 0 24px 48px -18px rgb(0 0 0 / 0.85);
+  --shadow-brand: 0 10px 28px -8px rgb(240 39 53 / 0.5);
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 6rem;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--color-brand);
+    color: #fff;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Asosiy elevated karta: yengil chegara + ichki yorug'lik chizig'i. */
+@utility glass {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--surface-highlight), var(--shadow-card);
+}
+
+/* Muvozanatli glassmorphism: faqat tepa menyu va hero ustidagi panellarda. */
+@utility frosted {
+  background: color-mix(in srgb, var(--color-surface) 84%, transparent);
+  backdrop-filter: blur(20px) saturate(1.45);
+  -webkit-backdrop-filter: blur(20px) saturate(1.45);
+}
+
+/* Mobil pastki navigatsiya: orqadagi matnlar ko'rinib chalg'itmasligi uchun zichroq shisha. */
+@utility tabbar {
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: 0 -4px 20px -8px rgb(0 0 0 / 0.25);
+}
+
+@utility control {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-edge);
+  background: var(--color-field);
+  color: var(--color-ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  &:hover:not(:disabled) {
+    border-color: var(--color-muted);
+  }
+  &:focus {
+    outline: none;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 20%, transparent);
+  }
+  &[aria-invalid="true"] {
+    border-color: var(--color-danger);
+    &:focus {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 20%, transparent);
+    }
+  }
+  &:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+    background: var(--color-subtle);
+  }
+  &::placeholder {
+    color: var(--color-muted);
+  }
+}
+
+/* Ekranning ikki chetigacha boradigan bo'lak. Ota element `overflow-x: clip` bo'ladi. */
+@utility bleed {
+  margin-inline: calc(50% - 50vw);
+}
+
+@utility no-bar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Telefon pastidagi menyu balandligi: iPhone chizig'i ham hisobga olinadi. */
+@utility pb-tabbar {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Telefonda filtrlar ikki ustun: qidiruv to'liq enda, qolgani yonma-yon. */
+@media (max-width: 39.99rem) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filters > :first-child {
+    grid-column: 1 / -1;
+  }
+}

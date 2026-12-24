@@ -1,0 +1,161 @@
+name: everest
+
+x-backend: &backend
+  build: ./backend
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    POSTGRES_HOST: postgres
+    REDIS_URL: redis://redis:6379
+    NUM_PROXIES: "1"
+    SITE_URL: https://${DOMAIN}
+    ALLOWED_HOSTS: ${DOMAIN},backend # frontend serveri ichki tarmoqdan murojaat qiladi
+    CSRF_TRUSTED_ORIGINS: https://${DOMAIN}
+    BACKUP_STATUS_FILE: /backups/last_success
+  volumes:
+    - media:/app/media
+    - private_media:/app/private_media
+    - static:/app/staticfiles
+    - ${BACKUP_DIR:-./backups}:/backups:ro
+  logging: &logging
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    shm_size: 256m
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS:-512MB}
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - log_min_duration_statement=1000
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [postgres:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      retries: 10
+    logging: *logging
+
+  backup:
+    image: postgres:18
+    restart: unless-stopped
+    command: bash /scripts/backup.sh loop
+    init: true
+    environment:
+      TZ: Asia/Tashkent
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./deploy:/scripts:ro
+      - media:/data/media:ro
+      - private_media:/data/private_media:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+    logging: *logging
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    volumes: [redis:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    logging: *logging
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  backend:
+    <<: *backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import Request, urlopen; urlopen(Request('http://127.0.0.1:8000/api/health/', headers={'Host': 'backend'}), timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 3
+      start_period: 40s
+    depends_on: &ready
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  celery-worker:
+    <<: *backend
+    command: celery -A config worker -l info --concurrency 2
+    depends_on: *ready
+
+  celery-beat:
+    <<: *backend
+    command: celery -A config beat -l info --schedule /tmp/celerybeat-schedule
+    depends_on: *ready
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_COMPANY_NAME: ${COMPANY_NAME}
+    environment:
+      BACKEND_URL: http://backend:8000
+      SITE_URL: https://${DOMAIN}
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *logging
+
+  nginx:
+    image: nginx:1.29
+    restart: unless-stopped
+    # Birinchi qator sozlamani shablondan yaratadi. Sertifikat yangilansa, 6 soat ichida o'qiladi.
+    command:
+      - sh
+      - -c
+      - |
+        /docker-entrypoint.sh nginx -t
+        while sleep 6h; do nginx -s reload; done &
+        exec nginx -g 'daemon off;'
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme:/var/www/acme:ro
+      - media:/srv/media:ro
+      - static:/srv/static:ro
+    depends_on: [backend, frontend]
+    logging: *logging
+
+  certbot:
+    image: certbot/certbot
+    restart: unless-stopped
+    init: true
+    entrypoint: sh -c "while sleep 12h; do certbot renew --webroot --webroot-path /var/www/acme --quiet; done"
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme:/var/www/acme
+    logging: *logging
+
+volumes:
+  postgres:
+  redis:
+  media:
+  private_media:
+  static:
+  letsencrypt:
+  acme:
