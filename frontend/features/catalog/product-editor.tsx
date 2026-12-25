@@ -1,22 +1,32 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { ImagePlus, Plus, Star, Trash2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
 
-import { Alert, Button, Checkbox, PageHeader, SelectField, TextArea, TextField } from "@/components/ui";
+import { Alert, Badge, Button, Checkbox, PageHeader, SelectField, TextArea, TextField } from "@/components/ui";
+import { toast } from "@/components/ui/controls";
 import { indent, useBrands, useCategories } from "@/features/catalog/use-references";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, upload } from "@/lib/api";
 import type { Branch, Page, Product, Variant } from "@/types/api";
 
 const FIELDS = ["sku", "barcode", "color", "material", "length_mm", "width_mm", "height_mm", "price", "online_price", "min_stock"] as const;
+const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
 type Row = Record<(typeof FIELDS)[number], string> & {
   key: string;
   id?: number;
   is_active: boolean;
   prices: Record<number, string>;
 };
+
+interface StagedImage {
+  id: string;
+  file: File;
+  preview: string;
+}
 
 // DRF "2500000.00" qaytaradi; formada ortiqcha nollar ko'rinmasin.
 const plain = (value: string) => String(Number(value));
@@ -64,16 +74,103 @@ export function ProductEditor({ product }: { product?: Product }) {
     queryFn: () => api<Page<Branch>>("branches/?is_active=true&page_size=200"),
   });
   const [rows, setRows] = useState<Row[]>(() => (product ? product.variants.map(toRow) : [toRow()]));
+  const [staged, setStaged] = useState<StagedImage[]>([]);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [uploadStep, setUploadStep] = useState<string | null>(null);
+  const stagedRef = useRef<StagedImage[]>([]);
+  stagedRef.current = staged;
+
+  useEffect(() => {
+    return () => {
+      for (const item of stagedRef.current) URL.revokeObjectURL(item.preview);
+    };
+  }, []);
+
+  function addFiles(incoming: File[]) {
+    setImageError(null);
+    const valid: StagedImage[] = [];
+    const rejected: string[] = [];
+    for (const file of incoming) {
+      if (!ALLOWED_TYPES.has(file.type)) {
+        rejected.push(`${file.name} (faqat JPG, PNG yoki WebP)`);
+        continue;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        rejected.push(`${file.name} (10 MB dan katta)`);
+        continue;
+      }
+      valid.push({ id: crypto.randomUUID(), file, preview: URL.createObjectURL(file) });
+    }
+    if (rejected.length) setImageError(`Yuklab bo'lmadi: ${rejected.join(", ")}`);
+    if (valid.length) setStaged((current) => [...current, ...valid]);
+  }
+
+  function removeStaged(id: string) {
+    setStaged((current) => {
+      const target = current.find((item) => item.id === id);
+      if (target) URL.revokeObjectURL(target.preview);
+      return current.filter((item) => item.id !== id);
+    });
+  }
+
+  function makePrimary(id: string) {
+    setStaged((current) => {
+      const chosen = current.find((item) => item.id === id);
+      if (!chosen) return current;
+      return [chosen, ...current.filter((item) => item.id !== id)];
+    });
+  }
+
+  function onDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragging(false);
+    const files = [...event.dataTransfer.files];
+    if (files.length) addFiles(files);
+  }
+
   const save = useMutation({
-    mutationFn: (body: object) =>
-      api<Product>(product ? `products/${product.id}/` : "products/", { method: product ? "PATCH" : "POST", body }),
-    onSuccess: (saved) => {
-      setRows(saved.variants.map(toRow)); // yangi variantlar id oladi, qayta saqlansa takrorlanmaydi
+    mutationFn: async (body: object) => {
+      const saved = await api<Product>(product ? `products/${product.id}/` : "products/", {
+        method: product ? "PATCH" : "POST",
+        body,
+      });
+      let failedImages = 0;
+      if (!product && staged.length > 0) {
+        for (let i = 0; i < staged.length; i++) {
+          setUploadStep(`Rasmlar yuklanmoqda (${i + 1}/${staged.length})...`);
+          try {
+            await upload(`products/${saved.id}/images/`, staged[i].file);
+          } catch {
+            failedImages++;
+          }
+        }
+        setUploadStep(null);
+      }
+      return { saved, failedImages };
+    },
+    onSuccess: ({ saved, failedImages }) => {
+      setRows(saved.variants.map(toRow));
       queryClient.setQueryData(["product", String(saved.id)], saved);
       for (const key of ["products", "stock", "product"]) queryClient.invalidateQueries({ queryKey: [key] });
-      if (!product) router.replace(`/erp/products/${saved.id}`);
+      if (!product) {
+        if (failedImages > 0) {
+          toast(`Mahsulot saqlandi, lekin ${failedImages} ta rasm yuklanmadi — shu yerdan qayta yuklang`);
+        } else if (staged.length > 0) {
+          toast(`Mahsulot va ${staged.length} ta rasm saqlandi`);
+        } else {
+          toast("Mahsulot saqlandi");
+        }
+        router.replace(`/erp/products/${saved.id}`);
+      } else {
+        toast("O'zgarishlar saqlandi");
+      }
+    },
+    onError: () => {
+      setUploadStep(null);
     },
   });
+
   const error = save.error instanceof ApiError ? save.error : null;
   const rowErrors = error?.fields.variants;
   const rowError = (index: number, field: string): string | undefined => {
@@ -105,13 +202,22 @@ export function ProductEditor({ product }: { product?: Product }) {
 
   return (
     <form method="post" onSubmit={submit}>
-      <PageHeader title={product?.name ?? "Yangi mahsulot"} action={<Button type="submit" loading={save.isPending}>Saqlash</Button>} />
+      <PageHeader
+        title={product?.name ?? "Yangi mahsulot"}
+        subtitle={product ? "Mahsulot ma'lumotlari, variantlar va narxlarni tahrirlash" : "Asosiy ma'lumotlar, narxlar va mahsulot rasmlarini bir joyda kiriting"}
+        action={
+          <Button type="submit" className="rounded-full px-6" loading={save.isPending}>
+            {uploadStep ?? "Saqlash"}
+          </Button>
+        }
+      />
       <div className="space-y-6">
         {save.error && <Alert>{save.error.message}</Alert>}
-        {save.isSuccess && <p role="status" className="rounded-control bg-success-soft px-4 py-3 text-sm text-success">Saqlandi.</p>}
-        <section className="glass grid gap-4 rounded-card p-6 sm:grid-cols-2">
-          <TextField label="Nomi" name="name" required maxLength={200} defaultValue={product?.name} error={error?.field("name")} />
-          <TextField label="Modeli" name="model" maxLength={120} defaultValue={product?.model} />
+        {save.isSuccess && <Alert tone="success">Mahsulot muvaffaqiyatli saqlandi.</Alert>}
+
+        <section className="glass grid gap-4 rounded-panel p-6 sm:grid-cols-2">
+          <TextField label="Nomi" name="name" required maxLength={200} placeholder="Masalan: Rahbar stoli Executive" defaultValue={product?.name} error={error?.field("name")} />
+          <TextField label="Modeli" name="model" maxLength={120} placeholder="Masalan: EV-2026" defaultValue={product?.model} />
           <SelectField label="Kategoriya" name="category" required defaultValue={product?.category ?? ""} error={error?.field("category")}>
             <option value="" disabled>Tanlang</option>
             {categories.data.map((category) => (
@@ -125,11 +231,93 @@ export function ProductEditor({ product }: { product?: Product }) {
             ))}
           </SelectField>
           <div className="sm:col-span-2">
-            <TextArea label="Tavsifi" name="description" maxLength={5000} defaultValue={product?.description} />
+            <TextArea label="Tavsifi" name="description" maxLength={5000} placeholder="Mahsulot afzalliklari, materiali, qulayliklari..." defaultValue={product?.description} />
           </div>
           <Checkbox label="Aktiv (arxivlansa yangi hujjatlarda chiqmaydi)" name="is_active" defaultChecked={product?.is_active ?? true} />
           <Checkbox label="Onlayn do'konda ko'rinadi" name="is_online" defaultChecked={product?.is_online ?? true} />
         </section>
+
+        {/* Yangi mahsulot qo'shishda darhol rasm tanlash bo'limi */}
+        {!product && (
+          <section className="glass rounded-panel p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-extrabold">Mahsulot rasmlari</h2>
+                <p className="text-xs text-muted">Birinchi rasm do&apos;kon va Telegram Mini App da asosiy rasm bo&apos;lib ko&apos;rinadi.</p>
+              </div>
+              <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-4 text-xs font-bold text-ink transition-colors hover:border-edge hover:bg-subtle focus-within:outline-2 focus-within:outline-accent">
+                <Upload size={16} aria-hidden className="text-accent" /> Rasm tanlash
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  disabled={save.isPending}
+                  onChange={(event) => {
+                    const files = [...(event.target.files ?? [])];
+                    event.target.value = "";
+                    if (files.length) addFiles(files);
+                  }}
+                />
+              </label>
+            </div>
+
+            {imageError && <div className="mb-4"><Alert>{imageError}</Alert></div>}
+
+            <div
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+              className={`rounded-card border-2 border-dashed p-6 text-center transition-colors ${dragging ? "border-brand bg-accent-soft/40" : "border-line bg-canvas/50"}`}
+            >
+              {staged.length === 0 ? (
+                <label className="flex cursor-pointer flex-col items-center gap-2">
+                  <span className="grid size-12 place-items-center rounded-2xl bg-accent-soft text-accent">
+                    <ImagePlus size={24} aria-hidden />
+                  </span>
+                  <span className="text-sm font-bold text-ink">Rasmlarni shu yerga tashlang yoki tanlang</span>
+                  <span className="text-xs text-muted">JPG, PNG yoki WebP • har biri 10 MB gacha • bir nechta tanlash mumkin</span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    disabled={save.isPending}
+                    onChange={(event) => {
+                      const files = [...(event.target.files ?? [])];
+                      event.target.value = "";
+                      if (files.length) addFiles(files);
+                    }}
+                  />
+                </label>
+              ) : (
+                <ul className="grid grid-cols-2 gap-4 text-left sm:grid-cols-3 xl:grid-cols-5">
+                  {staged.map((item, index) => (
+                    <li key={item.id} className="overflow-hidden rounded-card border border-line bg-surface p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={item.preview} alt={item.file.name} className="aspect-4/3 w-full rounded-lg bg-subtle object-cover" />
+                      <div className="mt-2 flex min-h-9 items-center justify-between gap-1">
+                        {index === 0 ? (
+                          <Badge tone="accent" dot>Asosiy</Badge>
+                        ) : (
+                          <Button variant="ghost" icon className="size-9 rounded-full" aria-label="Asosiy qilish" title="Asosiy rasm qilish" disabled={save.isPending} onClick={() => makePrimary(item.id)}>
+                            <Star size={16} />
+                          </Button>
+                        )}
+                        <Button variant="ghost" icon className="size-9 rounded-full text-muted hover:bg-danger-soft hover:text-danger" aria-label="Rasmni olib tashlash" disabled={save.isPending} onClick={() => removeStaged(item.id)}>
+                          <Trash2 size={16} />
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        )}
 
         {rows.map((row, index) => {
           const bind = (field: (typeof FIELDS)[number]) => ({
@@ -138,13 +326,13 @@ export function ProductEditor({ product }: { product?: Product }) {
             error: rowError(index, field),
           });
           return (
-            <section key={row.key} className="glass rounded-card p-6">
+            <section key={row.key} className="glass rounded-panel p-6">
               <div className="mb-4 flex min-h-11 items-center justify-between">
-                <h2 className="text-lg font-bold">
+                <h2 className="text-lg font-extrabold">
                   {rows.length > 1 ? `Variant ${index + 1}` : "Narx va xususiyatlar"}
                 </h2>
                 {!row.id && rows.length > 1 && (
-                  <Button variant="ghost" icon aria-label={`Variant ${index + 1}: olib tashlash`} onClick={() => setRows(rows.filter((other) => other.key !== row.key))}>
+                  <Button variant="ghost" icon className="rounded-full text-muted hover:bg-danger-soft hover:text-danger" aria-label={`Variant ${index + 1}: olib tashlash`} onClick={() => setRows(rows.filter((other) => other.key !== row.key))}>
                     <Trash2 size={18} />
                   </Button>
                 )}
@@ -152,18 +340,18 @@ export function ProductEditor({ product }: { product?: Product }) {
               <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <TextField label="SKU" maxLength={50} hint="Bo'sh qolsa avtomatik beriladi" {...bind("sku")} />
                 <TextField label="Shtrix-kod" maxLength={50} {...bind("barcode")} />
-                <TextField label="Rangi" maxLength={60} {...bind("color")} />
-                <TextField label="Materiali" maxLength={60} {...bind("material")} />
+                <TextField label="Rangi" maxLength={60} placeholder="Yong'oq / Qora" {...bind("color")} />
+                <TextField label="Materiali" maxLength={60} placeholder="MDF / Charm" {...bind("material")} />
                 <TextField label="Uzunligi, mm" type="number" min={0} {...bind("length_mm")} />
                 <TextField label="Kengligi, mm" type="number" min={0} {...bind("width_mm")} />
                 <TextField label="Balandligi, mm" type="number" min={0} {...bind("height_mm")} />
                 <TextField label="Minimal qoldiq" type="number" min={0} {...bind("min_stock")} />
                 <TextField label="Umumiy narx, so'm" type="number" min={0} step="any" required {...bind("price")} />
-                <TextField label="Onlayn narx, so'm" type="number" min={1} step="any" placeholder={row.price} hint="Bo'sh qolsa, umumiy narx" {...bind("online_price")} />
+                <TextField label="Onlayn narx, so'm" type="number" min={1} step="any" placeholder={row.price} hint="Kamroq bo'lsa chegirma chiqadi" {...bind("online_price")} />
               </div>
               <fieldset className="mt-5 border-t border-line pt-4">
                 <legend className="sr-only">Filial narxlari</legend>
-                <p className="mb-3 text-sm text-muted">Filial narxi bo&apos;sh qolsa, umumiy narx ishlaydi.</p>
+                <p className="mb-3 text-xs font-medium text-muted">Filial narxi bo&apos;sh qolsa, umumiy narx ishlaydi.</p>
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {branches.data.results.map((branch) => (
                     <TextField
@@ -187,9 +375,15 @@ export function ProductEditor({ product }: { product?: Product }) {
             </section>
           );
         })}
-        <Button variant="secondary" onClick={() => setRows([...rows, toRow()])}>
-          <Plus size={18} /> Variant qo&apos;shish
-        </Button>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button variant="secondary" className="rounded-full px-5" onClick={() => setRows([...rows, toRow()])}>
+            <Plus size={18} /> Variant qo&apos;shish
+          </Button>
+          <Button type="submit" size="lg" className="rounded-full px-7" loading={save.isPending}>
+            {uploadStep ?? (product ? "O'zgarishlarni saqlash" : staged.length ? `Saqlash (${staged.length} rasm bilan)` : "Mahsulotni saqlash")}
+          </Button>
+        </div>
       </div>
     </form>
   );
