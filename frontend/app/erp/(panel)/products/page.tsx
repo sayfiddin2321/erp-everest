@@ -1,16 +1,17 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ImageOff, Plus, Search } from "lucide-react";
+import { Download, ImageOff, Plus, Search, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
 
 import { Badge, Button, DataState, PageHeader, Pager, SelectField, TextField } from "@/components/ui";
 import { useAuth } from "@/features/auth/auth-provider";
+import { ProductImportModal } from "@/features/catalog/product-import";
 import { indent, useBrands, useCategories } from "@/features/catalog/use-references";
 import { SectionReport } from "@/features/reports/section-report";
-import { api, query as toQuery } from "@/lib/api";
+import { api, download, query as toQuery } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import type { Page, Product } from "@/types/api";
 
@@ -23,6 +24,8 @@ function priceRange({ variants }: Product): string {
 export default function ProductsPage() {
   const isAdmin = useAuth().user?.role === "super_admin";
   const router = useRouter();
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [filters, setFilters] = useState({ search: "", category: "", brand: "", is_active: "true", page: 1 });
   const params = toQuery(useDeferredValue(filters));
   const categories = useCategories();
@@ -34,17 +37,36 @@ export default function ProductsPage() {
   });
   const set = (change: Partial<typeof filters>) => setFilters({ ...filters, page: 1, ...change });
 
+  async function handleExport() {
+    setExporting(true);
+    try {
+      await download(`products/export/?${toQuery({ search: filters.search, category: filters.category, brand: filters.brand, is_active: filters.is_active })}`, "everest_mahsulotlar.xlsx");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <>
       <PageHeader
         title="Mahsulotlar"
-        subtitle="Katalog, variantlar, narxlar va onlayn ko'rinish boshqaruvi"
+        subtitle="Katalog, tavsiya narxlar, variantlar va Excel import/eksport"
         action={
-          isAdmin && (
-            <Button className="rounded-full px-5" onClick={() => router.push("/erp/products/new")}>
-              <Plus size={18} /> Mahsulot qo&apos;shish
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" className="rounded-full" loading={exporting} onClick={handleExport}>
+              <Download size={16} aria-hidden /> Excel eksport
             </Button>
-          )
+            {isAdmin && (
+              <>
+                <Button variant="secondary" className="rounded-full" onClick={() => setImporting(true)}>
+                  <Upload size={16} aria-hidden /> Excel import
+                </Button>
+                <Button className="rounded-full px-5" onClick={() => router.push("/erp/products/new")}>
+                  <Plus size={18} /> Mahsulot qo&apos;shish
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
       <SectionReport code="products" />
@@ -94,6 +116,7 @@ export default function ProductsPage() {
         </div>
         <Pager data={query.data} page={filters.page} onPage={(page) => set({ page })} />
       </DataState>
+      {importing && <ProductImportModal onClose={() => setImporting(false)} />}
     </>
   );
 }

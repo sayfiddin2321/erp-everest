@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Printer } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -17,6 +18,7 @@ import type { SaleDetail } from "@/types/api";
 
 import { CustomerPicker, type PickedCustomer } from "./customer";
 import { noPayment, PaymentFields, paidOf, paymentBody } from "./payment-fields";
+import { ReceiptModal } from "./receipt";
 import { saleStatuses } from "./use-sales";
 
 export function SalePage() {
@@ -30,7 +32,7 @@ function Details({ sale }: { sale: SaleDetail }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "super_admin";
   const canRefund = useCan("sale.refund");
-  const [dialog, setDialog] = useState<"pay" | "return" | "reject" | "complete" | { payment: number } | null>(null);
+  const [dialog, setDialog] = useState<"pay" | "return" | "reject" | "complete" | "receipt" | { payment: number } | null>(null);
   const path = `sales/${sale.id}/`;
   const action = useMutation({
     mutationFn: ({ name, body }: { name: string; body?: object }) => api(`${path}${name}/`, { method: "POST", body }),
@@ -61,8 +63,13 @@ function Details({ sale }: { sale: SaleDetail }) {
               </>
             )}
             {sale.status === "approved" && <Button onClick={() => setDialog("complete")}>To&apos;lovni qabul qilish</Button>}
-            {done && canRefund && returnable && <Button variant="secondary" onClick={() => setDialog("return")}>Mahsulotni qaytarish</Button>}
-            {Number(sale.debt) > 0 && <Button onClick={() => setDialog("pay")}>Qarz to&apos;lovi</Button>}
+            {done && (
+              <Button variant="secondary" className="rounded-full px-4" onClick={() => setDialog("receipt")}>
+                <Printer size={16} aria-hidden /> Chek chiqarish
+              </Button>
+            )}
+            {done && canRefund && returnable && <Button variant="secondary" className="rounded-full" onClick={() => setDialog("return")}>Mahsulotni qaytarish</Button>}
+            {Number(sale.debt) > 0 && <Button className="rounded-full px-5" onClick={() => setDialog("pay")}>Qarz to&apos;lovi</Button>}
           </div>
         }
       />
@@ -153,6 +160,7 @@ function Details({ sale }: { sale: SaleDetail }) {
       )}
       {dialog === "return" && <ReturnDialog sale={sale} onClose={close} />}
       {dialog === "complete" && <CompleteDialog sale={sale} onClose={close} />}
+      {dialog === "receipt" && <ReceiptModal sale={sale} onClose={close} />}
       {dialog === "reject" && <RejectDialog onClose={close} onSubmit={(note) => { close(); run("decide", { approved: false, note }); }} />}
       {typeof dialog === "object" && dialog && (
         <ReverseDialog

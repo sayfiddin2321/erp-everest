@@ -68,19 +68,43 @@ export default function CashPage() {
         </div>
       </div>
       <DataState query={entries} empty={entries.data?.count === 0 && "Pul harakati yo'q."}>
-        <Table head={["Sana", "Turi", "Summa", "Qoldi", "Hisob", "Izoh", "Kim"]}>
+        <ul className="space-y-3 sm:hidden">
           {entries.data?.results.map((entry) => (
-            <tr key={entry.id}>
-              <td className="whitespace-nowrap text-xs tabular-nums">{formatDateTime(entry.created_at)}</td>
-              <td className="min-w-32 font-semibold">{entryKinds[entry.kind]}{entry.is_reversal && <> <Badge tone="danger">Storno</Badge></>}<span className="block text-xs font-normal text-muted">{entry.document_number}</span></td>
-              <td className={`whitespace-nowrap font-extrabold tabular-nums ${Number(entry.amount) > 0 ? "text-success" : "text-danger"}`}>{Number(entry.amount) > 0 && "+"}{formatMoney(entry.amount)}</td>
-              <td className="whitespace-nowrap tabular-nums">{formatMoney(entry.balance_after)}</td>
-              <td className="min-w-32">{entry.branch_name}, {methods[entry.method].toLowerCase()}</td>
-              <td className="min-w-32 text-muted">{entry.note}</td>
-              <td>{entry.actor_name}</td>
-            </tr>
+            <li key={entry.id} className="glass rounded-card p-4 text-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <b className="font-bold">{entryKinds[entry.kind]}</b>
+                  {entry.is_reversal && <span className="ml-1.5"><Badge tone="danger">Storno</Badge></span>}
+                  <span className="block text-xs text-muted">{entry.branch_name} • {methods[entry.method]}</span>
+                </div>
+                <span className={`font-extrabold whitespace-nowrap tabular-nums ${Number(entry.amount) > 0 ? "text-success" : "text-danger"}`}>
+                  {Number(entry.amount) > 0 && "+"}{formatMoney(entry.amount)}
+                </span>
+              </div>
+              {entry.note && <p className="mt-1.5 text-xs text-muted">{entry.note}</p>}
+              <div className="mt-2.5 flex justify-between border-t border-line/70 pt-2 text-xs text-muted tabular-nums">
+                <span>{formatDateTime(entry.created_at)}</span>
+                <span>Qoldiq: <b className="text-ink">{formatMoney(entry.balance_after)}</b></span>
+              </div>
+            </li>
           ))}
-        </Table>
+        </ul>
+
+        <div className="hidden sm:block">
+          <Table head={["Sana", "Turi", "Summa", "Qoldi", "Hisob", "Izoh", "Kim"]}>
+            {entries.data?.results.map((entry) => (
+              <tr key={entry.id}>
+                <td className="whitespace-nowrap text-xs tabular-nums">{formatDateTime(entry.created_at)}</td>
+                <td className="min-w-32 font-semibold">{entryKinds[entry.kind]}{entry.is_reversal && <> <Badge tone="danger">Storno</Badge></>}<span className="block text-xs font-normal text-muted">{entry.document_number}</span></td>
+                <td className={`whitespace-nowrap font-extrabold tabular-nums ${Number(entry.amount) > 0 ? "text-success" : "text-danger"}`}>{Number(entry.amount) > 0 && "+"}{formatMoney(entry.amount)}</td>
+                <td className="whitespace-nowrap tabular-nums">{formatMoney(entry.balance_after)}</td>
+                <td className="min-w-32">{entry.branch_name}, {methods[entry.method].toLowerCase()}</td>
+                <td className="min-w-32 text-muted">{entry.note}</td>
+                <td>{entry.actor_name}</td>
+              </tr>
+            ))}
+          </Table>
+        </div>
         <Pager data={entries.data} page={filters.page} onPage={(page) => set({ page })} />
       </DataState>
 

@@ -1,6 +1,8 @@
 import django_filters
 from django.db import transaction
 from django.db.models import Exists, OuterRef, ProtectedError, Q
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
@@ -13,7 +15,7 @@ from apps.audit import services as audit
 from apps.audit.mixins import AuditedWriteMixin
 from apps.common.exceptions import Conflict
 
-from . import services
+from . import excel, services
 from .models import Brand, Category, PriceHistory, Product, ProductVariant
 from .search import search_variants
 from .serializers import (
@@ -195,6 +197,42 @@ class ProductViewSet(
         )
         page = self.paginate_queryset(rows)
         return self.get_paginated_response(PriceHistorySerializer(page, many=True).data)
+
+    @extend_schema(responses={(200, excel.XLSX_MIME): OpenApiTypes.BINARY})
+    @action(detail=False, url_path="export", pagination_class=None)
+    def export_xlsx(self, request):
+        queryset = self.filter_queryset(self.get_queryset())
+        payload = excel.export_products_xlsx(queryset)
+        response = HttpResponse(payload, content_type=excel.XLSX_MIME)
+        response["Content-Disposition"] = 'attachment; filename="everest_mahsulotlar.xlsx"'
+        return response
+
+    @extend_schema(responses={(200, excel.XLSX_MIME): OpenApiTypes.BINARY}, filters=False)
+    @action(
+        detail=False,
+        url_path="import-template",
+        permission_classes=[IsSuperAdmin],
+        pagination_class=None,
+        filterset_class=None,
+    )
+    def import_template(self, request):
+        payload = excel.build_products_template()
+        response = HttpResponse(payload, content_type=excel.XLSX_MIME)
+        response["Content-Disposition"] = 'attachment; filename="mahsulotlar_namuna.xlsx"'
+        return response
+
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT}, filters=False)
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="import",
+        permission_classes=[IsSuperAdmin],
+        filterset_class=None,
+    )
+    def import_xlsx(self, request):
+        result = excel.import_products(request.FILES.get("file"), request.user)
+        audit.record(request, "product.import", changes=result)
+        return Response(result)
 
 
 class VariantFilter(django_filters.FilterSet):

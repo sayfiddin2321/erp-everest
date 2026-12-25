@@ -55,21 +55,42 @@ export default function ExpensesPage() {
       </div>
       {reverse.error && <div className="mb-4"><Alert>{reverse.error.message}</Alert></div>}
       <DataState query={query} empty={query.data?.count === 0 && "Xarajat topilmadi."}>
-        <Table head={["Sana", "Turi", "Summa", "Filial", "Izoh", "Kiritdi", <span key="x" className="sr-only">Amallar</span>]}>
+        <ul className="space-y-3 sm:hidden">
           {query.data?.results.map((expense) => (
-            <tr key={expense.id} className={expense.reversed_at ? "text-muted" : ""}>
-              <td className="whitespace-nowrap text-xs tabular-nums">{formatDate(expense.date)}</td>
-              <td className="font-bold">{expenseCategories[expense.category]}</td>
-              <td className={`whitespace-nowrap font-bold tabular-nums ${expense.reversed_at ? "line-through" : ""}`}>{formatMoney(expense.amount)}</td>
-              <td className="min-w-32">{expense.branch_name}, {methods[expense.method].toLowerCase()}</td>
-              <td className="min-w-32 text-muted">{expense.note}</td>
-              <td>{expense.created_by_name}</td>
-              <td className="min-w-28 text-right">
-                {expense.reversed_at ? <><Badge tone="danger">Storno</Badge> <span className="text-xs">{expense.reversal_reason}</span></> : isAdmin && <Button variant="ghost" size="sm" onClick={() => setReversing(expense)}>Storno</Button>}
-              </td>
-            </tr>
+            <li key={expense.id} className={`glass rounded-card p-4 text-sm ${expense.reversed_at ? "opacity-60" : ""}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <b className="font-bold">{expenseCategories[expense.category]}</b>
+                  <span className="block text-xs text-muted">{expense.branch_name} • {methods[expense.method]}</span>
+                </div>
+                <span className={`font-extrabold whitespace-nowrap tabular-nums ${expense.reversed_at ? "line-through" : ""}`}>{formatMoney(expense.amount)}</span>
+              </div>
+              {expense.note && <p className="mt-1.5 text-xs text-muted">{expense.note}</p>}
+              <div className="mt-2.5 flex items-center justify-between border-t border-line/70 pt-2 text-xs text-muted">
+                <span className="tabular-nums">{formatDate(expense.date)} • {expense.created_by_name}</span>
+                {expense.reversed_at ? <Badge tone="danger">Storno</Badge> : isAdmin && <Button variant="ghost" size="sm" onClick={() => setReversing(expense)}>Storno</Button>}
+              </div>
+            </li>
           ))}
-        </Table>
+        </ul>
+
+        <div className="hidden sm:block">
+          <Table head={["Sana", "Turi", "Summa", "Filial", "Izoh", "Kiritdi", <span key="x" className="sr-only">Amallar</span>]}>
+            {query.data?.results.map((expense) => (
+              <tr key={expense.id} className={expense.reversed_at ? "text-muted" : ""}>
+                <td className="whitespace-nowrap text-xs tabular-nums">{formatDate(expense.date)}</td>
+                <td className="font-bold">{expenseCategories[expense.category]}</td>
+                <td className={`whitespace-nowrap font-bold tabular-nums ${expense.reversed_at ? "line-through" : ""}`}>{formatMoney(expense.amount)}</td>
+                <td className="min-w-32">{expense.branch_name}, {methods[expense.method].toLowerCase()}</td>
+                <td className="min-w-32 text-muted">{expense.note}</td>
+                <td>{expense.created_by_name}</td>
+                <td className="min-w-28 text-right">
+                  {expense.reversed_at ? <><Badge tone="danger">Storno</Badge> <span className="text-xs">{expense.reversal_reason}</span></> : isAdmin && <Button variant="ghost" size="sm" onClick={() => setReversing(expense)}>Storno</Button>}
+                </td>
+              </tr>
+            ))}
+          </Table>
+        </div>
         <Pager data={query.data} page={filters.page} onPage={(page) => set({ page })} />
       </DataState>
       {creating && (

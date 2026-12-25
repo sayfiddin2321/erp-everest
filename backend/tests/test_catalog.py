@@ -157,3 +157,50 @@ def test_images(client):
     fake = SimpleUploadedFile("a.png", b"<script>alert(1)</script>", "image/png")
     assert client.post(f"{URL}{pk}/images/", {"file": fake}, format="multipart").status_code == 400
     assert AuditLog.objects.filter(action="product.image_add").count() == 2
+
+
+def test_products_excel_template_import_export_and_kirim_import(client, warehouse, supplier):
+    # 1. Namuna faylni yuklab, uni import qilib ko'ramiz
+    tpl = client.get(f"{URL}import-template/")
+    assert tpl.status_code == 200 and len(tpl.content) > 1000
+    xlsx = SimpleUploadedFile("mahsulotlar.xlsx", tpl.content)
+    imported = client.post(f"{URL}import/", {"file": xlsx}, format="multipart")
+    assert imported.status_code == 200, imported.data
+    assert imported.data["created_products"] == 2
+    assert imported.data["created_variants"] == 3
+
+    # 2. Qayta import: mavjud SKU lar yangilanadi, takrorlanmaydi
+    again = client.post(
+        f"{URL}import/",
+        {"file": SimpleUploadedFile("mahsulotlar.xlsx", tpl.content)},
+        format="multipart",
+    )
+    assert again.status_code == 200 and again.data["updated_variants"] == 3
+
+    # 3. Eksport
+    exported = client.get(f"{URL}export/")
+    assert exported.status_code == 200 and len(exported.content) > 1000
+
+    # 4. Xatoli CSV rad etiladi (bazani buzmaydi)
+    bad_csv = SimpleUploadedFile("bad.csv", "Nomi;Kategoriya;Tavsiya narx\nStol;Ofis;-500\n".encode())
+    assert client.post(f"{URL}import/", {"file": bad_csv}, format="multipart").status_code == 400
+
+    # 5. Kirim hujjatiga Excel/CSV dan mahsulot yuklash
+    kirim_tpl = client.get("/api/v1/purchases/import-template/")
+    assert kirim_tpl.status_code == 200 and len(kirim_tpl.content) > 1000
+    receipt = client.post(
+        "/api/v1/purchases/",
+        {"warehouse": warehouse.pk, "supplier": supplier.pk, "date": "2026-12-25"},
+        format="json",
+    ).data
+    csv_items = SimpleUploadedFile(
+        "kirim.csv",
+        "SKU yoki Shtrix-kod;Miqdor;Kelish narxi\nEV-DESK-001;4;2800000\nEV-CHR-001;6;1200000\n".encode(),
+    )
+    loaded = client.post(
+        f"/api/v1/purchases/{receipt['id']}/import-items/",
+        {"file": csv_items},
+        format="multipart",
+    )
+    assert loaded.status_code == 200, loaded.data
+    assert len(loaded.data["items"]) == 2

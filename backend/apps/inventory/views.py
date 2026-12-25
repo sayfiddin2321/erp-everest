@@ -1,7 +1,7 @@
 import django_filters
 from django.db import transaction
 from django.db.models import Count, Q, Sum
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field
@@ -15,6 +15,7 @@ from apps.accounts.catalog import Perm
 from apps.accounts.permissions import IsSuperAdmin, requires
 from apps.audit import services as audit
 from apps.audit.mixins import AuditedWriteMixin
+from apps.catalog import excel
 from apps.catalog.models import Category
 from apps.catalog.search import search_variants
 from apps.common.exceptions import Conflict
@@ -144,6 +145,26 @@ class PurchaseViewSet(DocumentViewSet):
     def check_confirm(self, user):
         if not user.has_grant(Perm.COST_VIEW):
             raise PermissionDenied()  # narxni ko'rmagan odam uni tasdiqlay olmaydi
+
+    @extend_schema(responses={(200, excel.XLSX_MIME): OpenApiTypes.BINARY}, filters=False)
+    @action(detail=False, url_path="import-template", pagination_class=None, filterset_class=None)
+    def import_template(self, request):
+        payload = excel.build_purchase_template()
+        response = HttpResponse(payload, content_type=excel.XLSX_MIME)
+        response["Content-Disposition"] = 'attachment; filename="kirim_namuna.xlsx"'
+        return response
+
+    @extend_schema(request=None, responses=PurchaseReceiptSerializer, filters=False)
+    @action(detail=True, methods=["post"], url_path="import-items", filterset_class=None)
+    @transaction.atomic
+    def import_items(self, request, pk=None):
+        document = services.lock_document(self.get_object(), Document.Status.DRAFT)
+        count = excel.import_purchase_items(
+            document,
+            request.FILES.get("file"),
+            sees_cost=request.user.has_grant(Perm.COST_VIEW),
+        )
+        return self._respond(document, "import_items", {"imported": count})
 
     @extend_schema(request=AttachmentUploadSerializer, responses={201: AttachmentSerializer})
     @action(detail=True, methods=["post"], filterset_class=None)

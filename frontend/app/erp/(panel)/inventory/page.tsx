@@ -57,39 +57,72 @@ function Stock() {
         </div>
       </div>
       <DataState query={query} empty={query.data?.count === 0 && "Mahsulot topilmadi."}>
-        <Table head={["Mahsulot", "Sotish mumkin", "Omborlar", "Narx", ...(seesCost ? ["Tannarx qiymati"] : [])]}>
+        {/* Mobile Stock Cards */}
+        <ul className="space-y-3 sm:hidden">
           {query.data?.results.map((row) => (
-            <tr key={row.id} className="align-top">
-              <td className="min-w-64">
-                <span className="flex gap-3">
-                  <Picture src={row.image} alt="" className="h-12 w-16 shrink-0 rounded-lg bg-subtle" />
-                  <span>
-                    <Link href={`/erp/products/${row.product}`} className="font-bold hover:text-accent">{row.display_name}</Link>
-                    <span className="block text-xs text-muted">{row.sku} • {row.category_name}</span>
-                  </span>
-                </span>
-              </td>
-              <td>
-                <span className="text-base font-extrabold tabular-nums">{formatNumber(row.available)}</span>
-                <span className="mt-1 block">
-                  {row.available === 0 ? <Badge tone="danger" dot>Tugagan</Badge> : row.is_low && <Badge tone="gold" dot>Kam qolgan</Badge>}
-                </span>
-              </td>
-              <td className="min-w-52 text-xs leading-relaxed">
+            <li key={row.id} className="glass rounded-card p-4">
+              <div className="flex gap-3">
+                <Picture src={row.image} alt="" className="h-14 w-18 shrink-0 rounded-xl bg-subtle" />
+                <div className="min-w-0 flex-1">
+                  <Link href={`/erp/products/${row.product}`} className="block truncate text-sm font-extrabold hover:text-accent">{row.display_name}</Link>
+                  <p className="text-xs text-muted">{row.sku} • {row.category_name}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-extrabold tabular-nums">{formatNumber(row.available)} dona</span>
+                    {row.available === 0 ? <Badge tone="danger" dot>Tugagan</Badge> : row.is_low && <Badge tone="gold" dot>Kam qolgan</Badge>}
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 space-y-1 border-t border-line/70 pt-2.5 text-xs">
                 {row.places.map((place) => (
-                  <span key={place.warehouse} className="block">
-                    {place.warehouse_name}: <b className="tabular-nums">{formatNumber(place.on_hand)}</b>
-                    {place.reserved > 0 && <span className="text-muted"> (rezerv {formatNumber(place.reserved)})</span>}
-                    {place.incoming > 0 && <span className="text-muted"> (yo&apos;lda {formatNumber(place.incoming)})</span>}
-                  </span>
+                  <div key={place.warehouse} className="flex justify-between gap-2">
+                    <span className="truncate text-muted">{place.warehouse_name}</span>
+                    <b className="whitespace-nowrap tabular-nums">{formatNumber(place.on_hand)} ta</b>
+                  </div>
                 ))}
-                {!row.places.length && <span className="text-muted">Hech qayerda yo&apos;q</span>}
-              </td>
-              <td className="whitespace-nowrap font-bold tabular-nums">{formatMoney(row.price)}</td>
-              {seesCost && <td className="whitespace-nowrap tabular-nums">{formatMoney(row.value ?? 0)}</td>}
-            </tr>
+                <div className="flex justify-between gap-2 pt-1 font-bold">
+                  <span className="text-muted">Tavsiya narx</span>
+                  <span className="tabular-nums">{formatMoney(row.price)}</span>
+                </div>
+              </div>
+            </li>
           ))}
-        </Table>
+        </ul>
+
+        <div className="hidden sm:block">
+          <Table head={["Mahsulot", "Sotish mumkin", "Omborlar", "Narx", ...(seesCost ? ["Tannarx qiymati"] : [])]}>
+            {query.data?.results.map((row) => (
+              <tr key={row.id} className="align-top">
+                <td className="min-w-64">
+                  <span className="flex gap-3">
+                    <Picture src={row.image} alt="" className="h-12 w-16 shrink-0 rounded-lg bg-subtle" />
+                    <span>
+                      <Link href={`/erp/products/${row.product}`} className="font-bold hover:text-accent">{row.display_name}</Link>
+                      <span className="block text-xs text-muted">{row.sku} • {row.category_name}</span>
+                    </span>
+                  </span>
+                </td>
+                <td>
+                  <span className="text-base font-extrabold tabular-nums">{formatNumber(row.available)}</span>
+                  <span className="mt-1 block">
+                    {row.available === 0 ? <Badge tone="danger" dot>Tugagan</Badge> : row.is_low && <Badge tone="gold" dot>Kam qolgan</Badge>}
+                  </span>
+                </td>
+                <td className="min-w-52 text-xs leading-relaxed">
+                  {row.places.map((place) => (
+                    <span key={place.warehouse} className="block">
+                      {place.warehouse_name}: <b className="tabular-nums">{formatNumber(place.on_hand)}</b>
+                      {place.reserved > 0 && <span className="text-muted"> (rezerv {formatNumber(place.reserved)})</span>}
+                      {place.incoming > 0 && <span className="text-muted"> (yo&apos;lda {formatNumber(place.incoming)})</span>}
+                    </span>
+                  ))}
+                  {!row.places.length && <span className="text-muted">Hech qayerda yo&apos;q</span>}
+                </td>
+                <td className="whitespace-nowrap font-bold tabular-nums">{formatMoney(row.price)}</td>
+                {seesCost && <td className="whitespace-nowrap tabular-nums">{formatMoney(row.value ?? 0)}</td>}
+              </tr>
+            ))}
+          </Table>
+        </div>
         <Pager data={query.data} page={filters.page} onPage={(page) => set({ page })} />
       </DataState>
     </>

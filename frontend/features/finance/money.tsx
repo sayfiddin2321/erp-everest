@@ -6,7 +6,7 @@ import { SelectField } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Branch, Method, Page } from "@/types/api";
 
-export const methods: Record<Method, string> = { cash: "Naqd", card: "Karta", bank: "O'tkazma" };
+export const methods: Record<Method, string> = { cash: "Naqd", card: "Karta", bank: "Bank / O'tkazma" };
 
 export const expenseCategories: Record<string, string> = {
   rent: "Ijara",

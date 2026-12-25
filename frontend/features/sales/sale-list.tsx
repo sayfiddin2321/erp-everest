@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Plus, Search } from "lucide-react";
+import { ChevronRight, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useDeferredValue, useState } from "react";
@@ -65,26 +65,56 @@ export function SaleList() {
         </div>
       </div>
       <DataState query={query} empty={query.data?.count === 0 && "Sotuv topilmadi."}>
-        <Table head={["Raqam", "Holati", "Jami", "Qarz", "Xaridor", "Mahsulot", "Ombor", "Sotuvchi"]}>
+        {/* Mobile Sale Cards */}
+        <ul className="space-y-3 sm:hidden">
           {query.data?.results.map((sale) => (
-            <tr key={sale.id}>
-              <td className="whitespace-nowrap">
-                <Link href={`/erp/sales/${sale.id}`} className="font-bold hover:text-accent">{sale.number}</Link>
-                <span className="block text-xs text-muted tabular-nums">{formatDateTime(sale.completed_at ?? sale.created_at)}</span>
-              </td>
-              <td>
-                <Badge tone={saleStatuses[sale.status].tone} dot>{saleStatuses[sale.status].label}</Badge>
-                {Number(sale.returned_total) > 0 && <span className="mt-1 block"><Badge>Qaytarish bor</Badge></span>}
-              </td>
-              <td className="whitespace-nowrap font-bold tabular-nums">{formatMoney(sale.total)}</td>
-              <td className={`whitespace-nowrap tabular-nums ${sale.is_overdue ? "font-bold text-danger" : ""}`}>{Number(sale.debt) > 0 ? formatMoney(sale.debt) : "Yo'q"}</td>
-              <td className="min-w-32">{sale.customer_name ?? "Ko'rsatilmagan"}</td>
-              <td className="min-w-40">{sale.items[0]?.variant_name}{sale.items.length > 1 && ` va yana ${sale.items.length - 1} xil`}</td>
-              <td className="min-w-36">{sale.warehouse_name}</td>
-              <td>{sale.created_by_name}</td>
-            </tr>
+            <li key={sale.id}>
+              <Link href={`/erp/sales/${sale.id}`} className="glass block rounded-card p-4 transition-colors active:bg-subtle">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-base font-extrabold tabular-nums">{sale.number}</span>
+                  <Badge tone={saleStatuses[sale.status].tone} dot>{saleStatuses[sale.status].label}</Badge>
+                </div>
+                <p className="mt-1.5 truncate text-sm font-bold text-ink">
+                  {sale.items[0]?.variant_name}{sale.items.length > 1 && ` va yana ${sale.items.length - 1} xil`}
+                </p>
+                <p className="mt-0.5 text-xs text-muted">
+                  {sale.warehouse_name} • {sale.customer_name ?? "Xaridor ko'rsatilmagan"}
+                </p>
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-line/70 pt-2.5 text-xs">
+                  <span className="text-muted tabular-nums">{formatDateTime(sale.completed_at ?? sale.created_at)}</span>
+                  <span className="flex items-center gap-1 text-sm font-extrabold text-ink tabular-nums">
+                    {formatMoney(sale.total)}
+                    {Number(sale.debt) > 0 && <span className="text-xs font-bold text-danger">(qarz)</span>}
+                    <ChevronRight size={15} aria-hidden className="text-muted" />
+                  </span>
+                </div>
+              </Link>
+            </li>
           ))}
-        </Table>
+        </ul>
+
+        <div className="hidden sm:block">
+          <Table head={["Raqam", "Holati", "Jami", "Qarz", "Xaridor", "Mahsulot", "Ombor", "Sotuvchi"]}>
+            {query.data?.results.map((sale) => (
+              <tr key={sale.id}>
+                <td className="whitespace-nowrap">
+                  <Link href={`/erp/sales/${sale.id}`} className="font-bold hover:text-accent">{sale.number}</Link>
+                  <span className="block text-xs text-muted tabular-nums">{formatDateTime(sale.completed_at ?? sale.created_at)}</span>
+                </td>
+                <td>
+                  <Badge tone={saleStatuses[sale.status].tone} dot>{saleStatuses[sale.status].label}</Badge>
+                  {Number(sale.returned_total) > 0 && <span className="mt-1 block"><Badge>Qaytarish bor</Badge></span>}
+                </td>
+                <td className="whitespace-nowrap font-bold tabular-nums">{formatMoney(sale.total)}</td>
+                <td className={`whitespace-nowrap tabular-nums ${sale.is_overdue ? "font-bold text-danger" : ""}`}>{Number(sale.debt) > 0 ? formatMoney(sale.debt) : "Yo'q"}</td>
+                <td className="min-w-32">{sale.customer_name ?? "Ko'rsatilmagan"}</td>
+                <td className="min-w-40">{sale.items[0]?.variant_name}{sale.items.length > 1 && ` va yana ${sale.items.length - 1} xil`}</td>
+                <td className="min-w-36">{sale.warehouse_name}</td>
+                <td>{sale.created_by_name}</td>
+              </tr>
+            ))}
+          </Table>
+        </div>
         <Pager data={query.data} page={filters.page} onPage={(page) => set({ page })} />
       </DataState>
     </>

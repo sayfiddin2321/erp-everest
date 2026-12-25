@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Minus, Paperclip, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Check, ChevronDown, Download, FileSpreadsheet, Minus, Paperclip, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
@@ -63,6 +63,7 @@ function Editor({ kind, document }: { kind: DocumentKind; document: StockDocumen
   });
   const [dirty, setDirty] = useState(false);
   const [reversing, setReversing] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const changeHead = (change: Partial<typeof head>) => {
     setHead({ ...head, ...change });
@@ -184,6 +185,11 @@ function Editor({ kind, document }: { kind: DocumentKind; document: StockDocumen
                   }}
                 />
               </div>
+              {kind === "purchases" && (
+                <Button variant="secondary" className="rounded-full" disabled={dirty || action.isPending} title={dirty ? "Avval saqlang" : undefined} onClick={() => setImporting(true)}>
+                  <FileSpreadsheet size={16} aria-hidden /> Excel dan yuklash
+                </Button>
+              )}
               {kind === "counts" && (
                 <Button variant="secondary" className="rounded-full" disabled={dirty || action.isPending} title={dirty ? "Avval saqlang" : undefined} onClick={() => run("refresh")}>
                   <RefreshCw size={17} /> Qoldiqni yangilash
@@ -334,7 +340,118 @@ function Editor({ kind, document }: { kind: DocumentKind; document: StockDocumen
           }}
         />
       )}
+      {importing && kind === "purchases" && (
+        <PurchaseImportModal
+          documentId={document.id}
+          seesCost={seesCost}
+          onClose={() => setImporting(false)}
+          onDone={() => {
+            setImporting(false);
+            for (const key of ["document", "documents"]) queryClient.invalidateQueries({ queryKey: [key] });
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function PurchaseImportModal({
+  documentId,
+  seesCost,
+  onClose,
+  onDone,
+}: {
+  documentId: number;
+  seesCost: boolean;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [downloading, setDownloading] = useState(false);
+  const send = useMutation({
+    mutationFn: (file: File) => upload(`purchases/${documentId}/import-items/`, file),
+    onSuccess: () => {
+      toast("Mahsulotlar Kirim hujjatiga qo'shildi");
+      onDone();
+    },
+  });
+  const errors = (() => {
+    if (!(send.error instanceof ApiError)) return send.error ? [send.error.message] : [];
+    const field = send.error.fields.file;
+    return Array.isArray(field) ? field.map(String) : [send.error.detail];
+  })();
+
+  return (
+    <Modal title="Kirim uchun Excel / CSV yuklash" onClose={onClose}>
+      <div className="space-y-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-canvas/65 p-4">
+          <div>
+            <b className="block font-extrabold">1. Namuna faylni yuklab oling</b>
+            <span className="text-xs text-muted">SKU yoki shtrix-kod, miqdor va kelish narxini yozib yuklang.</span>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="rounded-full"
+            loading={downloading}
+            onClick={async () => {
+              setDownloading(true);
+              try {
+                await download("purchases/import-template/", "kirim_namuna.xlsx");
+              } finally {
+                setDownloading(false);
+              }
+            }}
+          >
+            <Download size={14} aria-hidden /> Namuna (.xlsx)
+          </Button>
+        </div>
+
+        <div className="overflow-x-auto rounded-card border border-line">
+          <table className="w-full text-left text-xs [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
+            <thead className="border-b border-line bg-canvas text-[0.7rem] font-bold text-muted uppercase">
+              <tr>
+                <th>SKU yoki Shtrix-kod *</th>
+                <th>Miqdor *</th>
+                {seesCost && <th>Kelish narxi (so&apos;m)</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line/70 tabular-nums">
+              <tr><td className="font-semibold">MB-000001</td><td>5</td>{seesCost && <td>2400000</td>}</tr>
+              <tr><td className="font-semibold">MB-000002</td><td>10</td>{seesCost && <td>1150000</td>}</tr>
+            </tbody>
+          </table>
+        </div>
+
+        <label className={`flex cursor-pointer flex-col items-center gap-2 rounded-card border-2 border-dashed border-line bg-canvas/50 p-5 text-center transition-colors hover:border-brand ${send.isPending ? "pointer-events-none opacity-60" : ""}`}>
+          <span className="grid size-11 place-items-center rounded-2xl bg-accent-soft text-accent"><FileSpreadsheet size={22} aria-hidden /></span>
+          <span className="font-bold">{send.isPending ? "Yuklanmoqda..." : "Excel (.xlsx) yoki CSV faylni tanlang"}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-1.5 text-xs font-bold text-white"><Upload size={13} aria-hidden /> Fayl tanlash</span>
+          <input
+            type="file"
+            accept=".xlsx,.csv"
+            className="sr-only"
+            disabled={send.isPending}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) send.mutate(file);
+            }}
+          />
+        </label>
+
+        {errors.length > 0 && (
+          <Alert>
+            <ul className="list-disc space-y-0.5 pl-4 text-xs">
+              {errors.map((m, i) => <li key={i}>{m}</li>)}
+            </ul>
+          </Alert>
+        )}
+
+        <div className="flex justify-end">
+          <Button variant="secondary" className="rounded-full" onClick={onClose}>Yopish</Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
