@@ -361,3 +361,23 @@ def test_branch_with_money_cannot_be_closed(admin, as_user, branch):
     money.post(branch.pk, "cash", Decimal(10), "deposit", admin, note="boshlang'ich")
     response = as_user(admin).patch(f"/api/v1/branches/{branch.pk}/", {"is_active": False})
     assert "pul" in str(response.data["error"]["fields"])
+
+
+def test_sale_products_show_other_warehouses_when_permitted(
+    warehouse, other_branch, desk, receive_stock, employee, as_user
+):
+    foreign = other_branch.warehouses.get()
+    receive_stock(foreign, (desk, 4, "600"))
+    client = as_user(employee)
+
+    found = client.get(f"{URL}products/", {"warehouse": warehouse.pk, "search": ""}).data
+    row = next(item for item in found["results"] if item["id"] == desk.pk)
+    assert row["available"] == 0
+    assert row["other_warehouses"] == [
+        {"warehouse": foreign.pk, "warehouse_name": str(foreign), "available": 4}
+    ]
+
+    employee.granted_permissions = [p for p in employee.granted_permissions if p != "stock.view_all"]
+    employee.save(update_fields=["granted_permissions"])
+    restricted = client.get(f"{URL}products/", {"warehouse": warehouse.pk, "search": "stol"}).data
+    assert restricted["results"][0]["other_warehouses"] == []

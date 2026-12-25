@@ -39,13 +39,13 @@ function CreateDialog({ kind, onClose }: { kind: DocumentKind; onClose: () => vo
     <Modal title={documentKinds[kind].create} onClose={onClose}>
       <form method="post" onSubmit={submit} className="space-y-4">
         {create.error && <Alert>{create.error.message}</Alert>}
-        <SelectField key={`w${warehouses.data?.length}`} label="Ombor" name="warehouse" required defaultValue={warehouses.data?.length === 1 ? warehouses.data[0].id : ""} error={error?.field("warehouse")}>
+        <SelectField key={`w${warehouses.data?.length}`} label="Ombor" name="warehouse" required defaultValue={warehouses.data?.[0]?.id ?? ""} error={error?.field("warehouse")}>
           <option value="" disabled>Tanlang</option>
           {warehouses.data?.map((w) => <option key={w.id} value={w.id}>{warehouseLabel(w)}</option>)}
         </SelectField>
         {kind === "purchases" && (
           <>
-            <SelectField label="Yetkazib beruvchi" name="supplier" required defaultValue="" error={error?.field("supplier")} hint={suppliers.data?.length === 0 ? "Avval \"Yetkazib beruvchilar\" bo'limida qo'shing" : undefined}>
+            <SelectField key={`s${suppliers.data?.length}`} label="Yetkazib beruvchi" name="supplier" required defaultValue={suppliers.data?.length === 1 ? suppliers.data[0].id : ""} error={error?.field("supplier")} hint={suppliers.data?.length === 0 ? "Avval \"Yetkazib beruvchilar\" bo'limida qo'shing" : undefined}>
               <option value="" disabled>Tanlang</option>
               {suppliers.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </SelectField>

@@ -242,12 +242,12 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         filters=False,
         parameters=[
             OpenApiParameter("warehouse", int, required=True),
-            OpenApiParameter("search", str, required=True),
+            OpenApiParameter("search", str, required=False),
         ],
     )
     @action(detail=False, filterset_class=None)
     def products(self, request):
-        """Sotuv oynasi uchun qidiruv: shu filial narxi va shu ombor qoldig'i bilan."""
+        """Sotuv oynasi uchun qidiruv: shu filial narxi, shu ombor va boshqa do'konlar qoldig'i bilan."""
         warehouse = Warehouse.objects.filter(
             pk__in=request.user.accessible_warehouses(),
             pk=self._number(request.query_params.get("warehouse")),
@@ -267,8 +267,33 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                 ),
             )
         )
-        found = search_variants(variants, request.query_params.get("search", ""))
-        page = self.paginate_queryset(found)
+        found = search_variants(variants, request.query_params.get("search", "")).order_by(
+            "-available", "pk"
+        )
+        page = list(self.paginate_queryset(found))
+        others: dict[int, list[dict]] = {}
+        if page and request.user.has_grant(Perm.STOCK_VIEW_ALL):
+            balances = (
+                StockBalance.objects.filter(
+                    variant_id__in=[item.pk for item in page],
+                    warehouse__is_active=True,
+                )
+                .exclude(warehouse=place)
+                .annotate(free=F("on_hand") - F("reserved"))
+                .filter(free__gt=0)
+                .select_related("warehouse__branch")
+                .order_by("-free", "warehouse__branch__name", "warehouse__name")
+            )
+            for row in balances:
+                others.setdefault(row.variant_id, []).append(
+                    {
+                        "warehouse": row.warehouse_id,
+                        "warehouse_name": str(row.warehouse),
+                        "available": row.free,
+                    }
+                )
+        for item in page:
+            item.other_warehouses = others.get(item.pk, [])
         return self.get_paginated_response(SaleProductSerializer(page, many=True).data)
 
     @staticmethod

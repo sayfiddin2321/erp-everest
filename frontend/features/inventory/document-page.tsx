@@ -1,12 +1,13 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Paperclip, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Check, ChevronDown, Minus, Paperclip, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
 import { Alert, Badge, Button, DataState, Modal, PageHeader, SelectField, Table, TextArea, TextField } from "@/components/ui";
 import { confirmThen } from "@/components/ui/confirm";
+import { toast } from "@/components/ui/controls";
 import { useAuth, useCan } from "@/features/auth/auth-provider";
 import { api, ApiError, download, upload } from "@/lib/api";
 import { formatDate, formatDateTime, formatMoney, today } from "@/lib/format";
@@ -21,7 +22,6 @@ export function DocumentPage({ kind }: { kind: DocumentKind }) {
   const query = useQuery({
     queryKey: ["document", kind, id],
     queryFn: () => api<StockDocument>(`${documentKinds[kind].api}/${id}/`),
-    // To'ldirilayotgan qoralama ustidan yozilmasin.
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -97,11 +97,14 @@ function Editor({ kind, document }: { kind: DocumentKind; document: StockDocumen
       for (const key of ["document", "documents", "stock", "audit"]) queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
-  const run = (name: string) => action.mutate(async () => {
-    if (dirty && name === "confirm") await save();
-    setDirty(false);
-    return api(`${path}${name}/`, { method: "POST" });
-  });
+  const run = (name: string) =>
+    action.mutate(async () => {
+      if (dirty && name === "confirm") await save();
+      setDirty(false);
+      await api(`${path}${name}/`, { method: "POST" });
+      if (name === "confirm") toast("Hujjat tasdiqlandi");
+      if (name === "cancel") toast("Qoralama bekor qilindi");
+    });
   const error = action.error instanceof ApiError ? action.error : null;
   const canConfirm = { purchases: seesCost, writeoffs: true, counts: isAdmin }[kind];
   const status = statuses[document.status];
@@ -118,152 +121,210 @@ function Editor({ kind, document }: { kind: DocumentKind; document: StockDocumen
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    action.mutate(save);
+    action.mutate(async () => {
+      await save();
+      setDirty(false);
+      toast("Qoralama saqlandi");
+    });
   }
 
   return (
     <>
-    <form method="post" onSubmit={submit}>
-      <PageHeader
-        title={`${documentKinds[kind].title} ${document.number}`}
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            {draft && dirty && <span role="status" className="text-sm text-accent">Saqlanmagan o'zgarishlar bor</span>}
-            {draft && (
-              <>
-                <Button variant="ghost" disabled={action.isPending} onClick={() => confirmThen("Qoralama bekor qilinsinmi?", () => run("cancel"))}>Bekor qilish</Button>
-                <Button type="submit" variant="secondary" loading={action.isPending}>Saqlash</Button>
-                {canConfirm && (
-                  <Button
-                    loading={action.isPending}
-                    disabled={!lines.length}
-                    onClick={(event) => {
-                      if (event.currentTarget.form?.reportValidity()) confirmThen("Tasdiqlansinmi? Keyin tahrirlab bo'lmaydi, faqat storno qilinadi.", () => run("confirm"));
-                    }}
-                  >
-                    Tasdiqlash
-                  </Button>
-                )}
-              </>
-            )}
-            {document.status === "confirmed" && isAdmin && <Button variant="secondary" onClick={() => setReversing(true)}>Storno qilish</Button>}
-          </div>
-        }
-      />
-      <div className="space-y-5">
-        {action.error && <Alert>{error?.field("items") ?? action.error.message}</Alert>}
-        <section className="glass rounded-card p-6">
-          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
-            <Info label="Holati"><Badge tone={status.tone}>{status.label}</Badge></Info>
-            <Info label="Ombor">{document.warehouse_name}</Info>
-            <Info label="Yaratdi">{document.created_by_name}, {formatDateTime(document.created_at)}</Info>
-            {document.confirmed_at && <Info label="Tasdiqladi">{document.confirmed_by_name}, {formatDateTime(document.confirmed_at)}</Info>}
-            {document.reversed_at && <Info label="Storno qildi">{document.reversed_by_name}, {formatDateTime(document.reversed_at)}. Sabab: {document.reversal_reason}</Info>}
-            {kind === "counts" && <Info label="Kategoriya">{document.category_name ?? "Butun ombor"}</Info>}
-            {!draft && document.supplier_name && <Info label="Yetkazib beruvchi">{document.supplier_name}</Info>}
-            {!draft && document.date && <Info label="Kelgan sana">{formatDate(document.date)}</Info>}
-            {!draft && document.reason && <Info label="Sabab">{reasons[document.reason]}</Info>}
-            {!draft && document.transport_cost !== undefined && <Info label="Transport">{formatMoney(document.transport_cost)}</Info>}
-            {!draft && document.other_cost !== undefined && <Info label="Boshqa xarajat">{formatMoney(document.other_cost)}</Info>}
-            {!draft && document.note && <Info label="Izoh">{document.note}</Info>}
-          </dl>
-          {draft && (
-            <div className="mt-5 grid items-start gap-4 border-t border-line pt-5 sm:grid-cols-2 xl:grid-cols-4">
-              {kind === "purchases" && (
+      <form method="post" onSubmit={submit}>
+        <PageHeader
+          title={`${documentKinds[kind].title} ${document.number}`}
+          subtitle={`${document.warehouse_name} • ${document.created_by_name}`}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              {draft && dirty && <Badge tone="gold" dot>Saqlanmagan</Badge>}
+              {draft && (
                 <>
-                  <SelectField label="Yetkazib beruvchi" required value={head.supplier} onChange={(e) => changeHead({ supplier: e.target.value })} error={error?.field("supplier")}>
-                    {!suppliers.data?.some((s) => String(s.id) === head.supplier) && <option value={head.supplier}>{document.supplier_name}</option>}
-                    {suppliers.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </SelectField>
-                  <TextField label="Kelgan sana" type="date" required max={today()} value={head.date} onChange={(e) => changeHead({ date: e.target.value })} error={error?.field("date")} />
-                  {seesCost && (
-                    <>
-                      <TextField label="Transport, so'm" type="number" min={0} step="any" value={head.transport_cost} onChange={(e) => changeHead({ transport_cost: e.target.value })} hint="Tannarxga taqsimlanadi" />
-                      <TextField label="Boshqa xarajat, so'm" type="number" min={0} step="any" value={head.other_cost} onChange={(e) => changeHead({ other_cost: e.target.value })} hint="Tannarxga taqsimlanadi" />
-                    </>
+                  <Button variant="ghost" className="rounded-full" disabled={action.isPending} onClick={() => confirmThen("Qoralama bekor qilinsinmi?", () => run("cancel"))}>
+                    Bekor qilish
+                  </Button>
+                  <Button type="submit" variant="secondary" className="rounded-full" loading={action.isPending}>
+                    Saqlash
+                  </Button>
+                  {canConfirm && (
+                    <Button
+                      className="rounded-full px-5"
+                      loading={action.isPending}
+                      disabled={!lines.length}
+                      onClick={(event) => {
+                        if (event.currentTarget.form?.reportValidity()) confirmThen("Tasdiqlansinmi? Keyin tahrirlab bo'lmaydi, faqat storno qilinadi.", () => run("confirm"));
+                      }}
+                    >
+                      <Check size={16} aria-hidden /> Tasdiqlash
+                    </Button>
                   )}
                 </>
               )}
-              {kind === "writeoffs" && (
-                <SelectField label="Sabab" value={head.reason} onChange={(e) => changeHead({ reason: e.target.value })}>
-                  {Object.entries(reasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </SelectField>
+              {document.status === "confirmed" && isAdmin && (
+                <Button variant="secondary" className="rounded-full" onClick={() => setReversing(true)}>Storno qilish</Button>
               )}
-              <div className="sm:col-span-2 xl:col-span-4">
-                <TextArea label="Izoh" rows={2} maxLength={2000} value={head.note} onChange={(e) => changeHead({ note: e.target.value })} />
+            </div>
+          }
+        />
+        <div className="space-y-5">
+          {action.error && <Alert>{error?.field("items") ?? action.error.message}</Alert>}
+
+          {/* Draft rejimida mahsulot qidirish eng tepada turadi: skanerlash va qo'shish 1 soniyada */}
+          {draft && (
+            <div className="glass flex flex-wrap items-end gap-3 rounded-panel p-4 sm:p-5">
+              <div className="min-w-0 flex-1 basis-72">
+                <VariantPicker
+                  onPick={(variant) => {
+                    const present = lines.find((line) => line.variant === variant.id);
+                    if (present) {
+                      const field = kind === "counts" ? "actual" : "quantity";
+                      changeLine(variant.id, { [field]: String(Number(present[field] || 0) + 1) });
+                    } else {
+                      changeLines([...lines, { variant: variant.id, variant_name: variant.display_name, sku: variant.sku, quantity: "1", price: "", actual: kind === "counts" ? "1" : "" }]);
+                    }
+                  }}
+                />
               </div>
+              {kind === "counts" && (
+                <Button variant="secondary" className="rounded-full" disabled={dirty || action.isPending} title={dirty ? "Avval saqlang" : undefined} onClick={() => run("refresh")}>
+                  <RefreshCw size={17} /> Qoldiqni yangilash
+                </Button>
+              )}
             </div>
           )}
-        </section>
 
-        {draft && (
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-0 flex-1 basis-72">
-              <VariantPicker
-                onPick={(variant) => {
-                  const present = lines.find((line) => line.variant === variant.id);
-                  if (present) {
-                    // Takroriy skaner miqdorni bittaga oshiradi.
-                    const field = kind === "counts" ? "actual" : "quantity";
-                    changeLine(variant.id, { [field]: String(Number(present[field] || 0) + 1) });
-                  } else {
-                    changeLines([...lines, { variant: variant.id, variant_name: variant.display_name, sku: variant.sku, quantity: "1", price: "", actual: kind === "counts" ? "1" : "" }]);
-                  }
-                }}
-              />
+          {lines.length ? (
+            <Table head={columns}>
+              {lines.map((line) => {
+                const difference = line.actual === "" || line.expected === undefined ? null : Number(line.actual) - line.expected;
+                const qtyVal = Number(line.quantity || 0);
+                return (
+                  <tr key={line.variant}>
+                    <td className="min-w-44">
+                      <span className="font-bold">{line.variant_name}</span>
+                      <span className="block text-xs text-muted">{line.sku}</span>
+                    </td>
+                    {kind === "counts" ? (
+                      <>
+                        <td className="tabular-nums">{line.expected ?? "Saqlangach chiqadi"}</td>
+                        <td className="w-36 min-w-28"><Cell editable={draft} label={`${line.variant_name}: sanaldi`} value={line.actual} min={0} onChange={(actual) => changeLine(line.variant, { actual })} /></td>
+                        <td className={`font-bold tabular-nums ${difference ? (difference > 0 ? "text-success" : "text-danger") : ""}`}>{difference === null ? "" : difference > 0 ? `+${difference}` : difference}</td>
+                      </>
+                    ) : (
+                      <td className="w-40 min-w-36">
+                        {draft ? (
+                          <div className="flex items-center gap-1">
+                            <Button variant="ghost" icon className="size-9 rounded-full" aria-label="Kamaytirish" disabled={qtyVal <= 1} onClick={() => changeLine(line.variant, { quantity: String(Math.max(1, qtyVal - 1)) })}>
+                              <Minus size={14} />
+                            </Button>
+                            <div className="w-18">
+                              <Cell editable required label={`${line.variant_name}: miqdor`} value={line.quantity} min={1} onChange={(quantity) => changeLine(line.variant, { quantity })} />
+                            </div>
+                            <Button variant="ghost" icon className="size-9 rounded-full" aria-label="Ko'paytirish" onClick={() => changeLine(line.variant, { quantity: String(qtyVal + 1) })}>
+                              <Plus size={14} />
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="font-bold tabular-nums">{line.quantity}</span>
+                        )}
+                      </td>
+                    )}
+                    {kind === "purchases" && seesCost && (
+                      <>
+                        <td className="w-48 min-w-36">
+                          {draft ? (
+                            <Cell editable step="any" label={`${line.variant_name}: birlik narxi`} value={line.price} min={0} onChange={(price) => changeLine(line.variant, { price })} />
+                          ) : (
+                            <span className="tabular-nums">{formatMoney(line.price)}</span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap font-bold tabular-nums">{formatMoney(draft ? Number(line.price || 0) * Number(line.quantity || 0) : (line.landed_cost ?? 0))}</td>
+                      </>
+                    )}
+                    {kind !== "purchases" && seesCost && !draft && <td className="whitespace-nowrap tabular-nums">{line.cost == null ? "" : formatMoney(line.cost)}</td>}
+                    {draft && (
+                      <td className="w-12">
+                        <Button variant="ghost" icon className="size-9 rounded-full text-muted hover:bg-danger-soft hover:text-danger" aria-label={`${line.variant_name}: qatorni olib tashlash`} onClick={() => changeLines(lines.filter((other) => other.variant !== line.variant))}>
+                          <Trash2 size={16} />
+                        </Button>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </Table>
+          ) : (
+            <p className="glass rounded-panel p-8 text-center text-sm text-muted">
+              {kind === "counts" ? "Bu omborda mahsulot yo'q. Topilganini yuqoridan qo'shing." : "Yuqoridagi qidiruvdan mahsulot qo'shing yoki shtrix-kodni skanerlang."}
+            </p>
+          )}
+
+          {kind === "purchases" && seesCost && (
+            <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-panel px-5 py-4">
+              <span className="text-sm font-semibold text-muted">{lines.length} xil mahsulot</span>
+              <p className="text-xl font-extrabold tabular-nums">Jami: {formatMoney(total)}</p>
             </div>
-            {kind === "counts" && (
-              <Button variant="secondary" disabled={dirty || action.isPending} title={dirty ? "Avval saqlang" : undefined} onClick={() => run("refresh")}>
-                <RefreshCw size={18} /> Qoldiqni yangilash
-              </Button>
-            )}
-          </div>
-        )}
+          )}
 
-        {lines.length ? (
-          <Table head={columns}>
-            {lines.map((line) => {
-              const difference = line.actual === "" || line.expected === undefined ? null : Number(line.actual) - line.expected;
-              return (
-                <tr key={line.variant}>
-                  <td className="min-w-48"><span className="font-semibold">{line.variant_name}</span><span className="block text-muted">{line.sku}</span></td>
-                  {kind === "counts" ? (
+          {/* Hujjat ma'lumotlari va qo'shimcha xarajatlar */}
+          <section className="glass rounded-panel p-5 sm:p-6">
+            <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+              <Info label="Holati"><Badge tone={status.tone} dot>{status.label}</Badge></Info>
+              <Info label="Ombor">{document.warehouse_name}</Info>
+              <Info label="Yaratdi">{document.created_by_name}, {formatDateTime(document.created_at)}</Info>
+              {document.confirmed_at && <Info label="Tasdiqladi">{document.confirmed_by_name}, {formatDateTime(document.confirmed_at)}</Info>}
+              {document.reversed_at && <Info label="Storno qildi">{document.reversed_by_name}, {formatDateTime(document.reversed_at)}. Sabab: {document.reversal_reason}</Info>}
+              {kind === "counts" && <Info label="Kategoriya">{document.category_name ?? "Butun ombor"}</Info>}
+              {!draft && document.supplier_name && <Info label="Yetkazib beruvchi">{document.supplier_name}</Info>}
+              {!draft && document.date && <Info label="Kelgan sana">{formatDate(document.date)}</Info>}
+              {!draft && document.reason && <Info label="Sabab">{reasons[document.reason]}</Info>}
+              {!draft && document.transport_cost !== undefined && <Info label="Transport">{formatMoney(document.transport_cost)}</Info>}
+              {!draft && document.other_cost !== undefined && <Info label="Boshqa xarajat">{formatMoney(document.other_cost)}</Info>}
+              {!draft && document.note && <Info label="Izoh">{document.note}</Info>}
+            </dl>
+
+            {draft && (
+              <details open={Boolean(head.note || Number(head.transport_cost) > 0 || Number(head.other_cost) > 0)} className="group mt-5 rounded-card border border-line/80 bg-canvas/50 px-4 py-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-extrabold tracking-wide text-muted uppercase">
+                  <span>Hujjat rekvizitlari (Yetkazib beruvchi, Sana, Transport, Izoh)</span>
+                  <ChevronDown size={16} aria-hidden className="transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="mt-4 grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  {kind === "purchases" && (
                     <>
-                      <td className="tabular-nums">{line.expected ?? "Saqlangach chiqadi"}</td>
-                      <td className="w-36 min-w-28"><Cell editable={draft} label={`${line.variant_name}: sanaldi`} value={line.actual} min={0} onChange={(actual) => changeLine(line.variant, { actual })} /></td>
-                      <td className={`font-bold tabular-nums ${difference ? (difference > 0 ? "text-success" : "text-danger") : ""}`}>{difference === null ? "" : difference > 0 ? `+${difference}` : difference}</td>
+                      <SelectField label="Yetkazib beruvchi" required value={head.supplier} onChange={(e) => changeHead({ supplier: e.target.value })} error={error?.field("supplier")}>
+                        {!suppliers.data?.some((s) => String(s.id) === head.supplier) && <option value={head.supplier}>{document.supplier_name}</option>}
+                        {suppliers.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </SelectField>
+                      <TextField label="Kelgan sana" type="date" required max={today()} value={head.date} onChange={(e) => changeHead({ date: e.target.value })} error={error?.field("date")} />
+                      {seesCost && (
+                        <>
+                          <TextField label="Transport, so'm" type="number" min={0} step="any" value={head.transport_cost} onChange={(e) => changeHead({ transport_cost: e.target.value })} hint="Tannarxga taqsimlanadi" />
+                          <TextField label="Boshqa xarajat, so'm" type="number" min={0} step="any" value={head.other_cost} onChange={(e) => changeHead({ other_cost: e.target.value })} hint="Tannarxga taqsimlanadi" />
+                        </>
+                      )}
                     </>
-                  ) : (
-                    <td className="w-36 min-w-28"><Cell editable={draft} required label={`${line.variant_name}: miqdor`} value={line.quantity} min={1} onChange={(quantity) => changeLine(line.variant, { quantity })} /></td>
                   )}
-                  {kind === "purchases" && seesCost && (
-                    <>
-                      <td className="w-48 min-w-36">{draft ? <Cell editable step="any" label={`${line.variant_name}: birlik narxi`} value={line.price} min={0} onChange={(price) => changeLine(line.variant, { price })} /> : formatMoney(line.price)}</td>
-                      <td className="whitespace-nowrap tabular-nums">{formatMoney(draft ? Number(line.price || 0) * Number(line.quantity || 0) : (line.landed_cost ?? 0))}</td>
-                    </>
+                  {kind === "writeoffs" && (
+                    <SelectField label="Sabab" value={head.reason} onChange={(e) => changeHead({ reason: e.target.value })}>
+                      {Object.entries(reasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </SelectField>
                   )}
-                  {kind !== "purchases" && seesCost && !draft && <td className="whitespace-nowrap tabular-nums">{line.cost == null ? "" : formatMoney(line.cost)}</td>}
-                  {draft && (
-                    <td className="w-12"><Button variant="ghost" icon aria-label={`${line.variant_name}: qatorni olib tashlash`} onClick={() => changeLines(lines.filter((other) => other.variant !== line.variant))}><Trash2 size={16} /></Button></td>
-                  )}
-                </tr>
-              );
-            })}
-          </Table>
-        ) : (
-          <p className="glass rounded-card p-8 text-center text-muted">
-            {kind === "counts" ? "Bu omborda mahsulot yo'q. Topilganini yuqoridan qo'shing." : "Yuqoridagi qidiruvdan mahsulot qo'shing."}
-          </p>
-        )}
-        {kind === "purchases" && seesCost && <p className="text-right text-lg font-bold tabular-nums">Jami: {formatMoney(total)}</p>}
-        {draft && !canConfirm && (
-          <p className="text-sm text-muted">
-            {kind === "counts" ? "Sanab bo'lgach saqlang, farqni Super Admin tasdiqlaydi." : "Miqdorlarni saqlang, narxni kiritish va tasdiqlashni ruxsati bor xodim qiladi."}
-          </p>
-        )}
-        {document.attachments && <Attachments document={document} path={path} dirty={dirty} canOpen={seesCost} />}
-      </div>
-    </form>
+                  <div className="sm:col-span-2 xl:col-span-4">
+                    <TextArea label="Izoh" rows={2} maxLength={2000} value={head.note} onChange={(e) => changeHead({ note: e.target.value })} />
+                  </div>
+                </div>
+              </details>
+            )}
+          </section>
+
+          {draft && !canConfirm && (
+            <p className="text-xs font-medium text-muted">
+              {kind === "counts" ? "Sanab bo'lgach saqlang, farqni Super Admin tasdiqlaydi." : "Miqdorlarni saqlang, narxni kiritish va tasdiqlashni ruxsati bor xodim qiladi."}
+            </p>
+          )}
+          {document.attachments && <Attachments document={document} path={path} dirty={dirty} canOpen={seesCost} />}
+        </div>
+      </form>
       {reversing && (
         <ReverseDialog
           onClose={() => setReversing(false)}
@@ -278,12 +339,12 @@ function Editor({ kind, document }: { kind: DocumentKind; document: StockDocumen
 }
 
 export function Info({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div><dt className="text-muted">{label}</dt><dd className="mt-0.5 font-semibold">{children}</dd></div>;
+  return <div><dt className="text-xs font-semibold text-muted">{label}</dt><dd className="mt-0.5 font-bold">{children}</dd></div>;
 }
 
 export function Cell({ editable, label, value, onChange, step = 1, ...props }: { editable: boolean; label: string; value: string; min: number; max?: number; step?: number | "any"; required?: boolean; onChange: (value: string) => void }) {
   if (!editable) return <span className="tabular-nums">{value}</span>;
-  return <input {...props} type="number" step={step} inputMode={step === "any" ? "decimal" : "numeric"} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className="control tabular-nums" />;
+  return <input {...props} type="number" step={step} inputMode={step === "any" ? "decimal" : "numeric"} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className="control min-h-9 px-2.5 text-center tabular-nums" />;
 }
 
 export function ReverseDialog({ text = "Qoldiq hujjatdan oldingi holatga qaytadi. Hujjat va harakatlar tarixda qoladi.", onClose, onSubmit }: { text?: string; onClose: () => void; onSubmit: (reason: string) => void }) {
@@ -309,11 +370,10 @@ function Attachments({ document, path, dirty, canOpen }: { document: StockDocume
     onSuccess: (_, { reload }) => reload && queryClient.invalidateQueries({ queryKey: ["document"] }),
   });
   const message = action.error instanceof ApiError ? (action.error.field("file") ?? action.error.message) : null;
-  // Fayl amali hujjatni qayta yuklaydi, shuning uchun saqlanmagan o'zgarish yo'qolmasin.
   const locked = dirty || action.isPending;
   return (
-    <section className="glass rounded-card p-6">
-      <h2 className="text-lg font-bold">Ilova fayllari</h2>
+    <section className="glass rounded-panel p-5 sm:p-6">
+      <h2 className="text-base font-extrabold">Ilova fayllari</h2>
       {message && <div className="mt-3"><Alert>{message}</Alert></div>}
       <ul className="mt-2">
         {document.attachments?.map((file) => (
@@ -326,8 +386,8 @@ function Attachments({ document, path, dirty, canOpen }: { document: StockDocume
           </li>
         ))}
       </ul>
-      <label className={`mt-2 inline-flex min-h-11 items-center gap-2 rounded-control border border-line bg-surface px-4 text-sm font-semibold focus-within:outline-2 focus-within:outline-accent ${locked ? "opacity-55" : "cursor-pointer"}`}>
-        <Upload size={18} /> Fayl yuklash
+      <label className={`mt-2 inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 text-xs font-bold focus-within:outline-2 focus-within:outline-accent ${locked ? "opacity-55" : "cursor-pointer hover:border-edge hover:bg-subtle"}`}>
+        <Upload size={15} /> Fayl yuklash
         <input
           type="file"
           accept=".pdf,.jpg,.jpeg,.png"
@@ -340,7 +400,7 @@ function Attachments({ document, path, dirty, canOpen }: { document: StockDocume
           }}
         />
       </label>
-      <p className="mt-2 text-sm text-muted">{dirty ? "Fayl yuklashdan oldin hujjatni saqlang." : "PDF, JPG yoki PNG, 10 MB gacha."}</p>
+      <p className="mt-2 text-xs text-muted">{dirty ? "Fayl yuklashdan oldin hujjatni saqlang." : "PDF, JPG yoki PNG, 10 MB gacha."}</p>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, Plus, Star, Trash2, Upload } from "lucide-react";
+import { ChevronDown, ImagePlus, Plus, Star, Trash2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
 
@@ -28,10 +28,9 @@ interface StagedImage {
   preview: string;
 }
 
-// DRF "2500000.00" qaytaradi; formada ortiqcha nollar ko'rinmasin.
 const plain = (value: string) => String(Number(value));
 
-function toRow(variant?: Variant): Row {
+function toRow(variant?: Variant, template?: Row): Row {
   const text = (value: string | number | null | undefined) => (value == null ? "" : String(value));
   return {
     key: variant ? `v${variant.id}` : crypto.randomUUID(),
@@ -39,15 +38,17 @@ function toRow(variant?: Variant): Row {
     sku: text(variant?.sku),
     barcode: text(variant?.barcode),
     color: text(variant?.color),
-    material: text(variant?.material),
-    length_mm: text(variant?.length_mm),
-    width_mm: text(variant?.width_mm),
-    height_mm: text(variant?.height_mm),
-    price: variant ? plain(variant.price) : "",
-    online_price: variant?.online_price ? plain(variant.online_price) : "",
+    material: variant ? text(variant.material) : (template?.material ?? ""),
+    length_mm: variant ? text(variant.length_mm) : (template?.length_mm ?? ""),
+    width_mm: variant ? text(variant.width_mm) : (template?.width_mm ?? ""),
+    height_mm: variant ? text(variant.height_mm) : (template?.height_mm ?? ""),
+    price: variant ? plain(variant.price) : (template?.price ?? ""),
+    online_price: variant?.online_price ? plain(variant.online_price) : (template?.online_price ?? ""),
     min_stock: text(variant?.min_stock ?? 0),
     is_active: variant?.is_active ?? true,
-    prices: Object.fromEntries((variant?.branch_prices ?? []).map((p) => [p.branch, p.price ? plain(p.price) : ""])),
+    prices: variant
+      ? Object.fromEntries((variant.branch_prices ?? []).map((p) => [p.branch, p.price ? plain(p.price) : ""]))
+      : { ...(template?.prices ?? {}) },
   };
 }
 
@@ -73,7 +74,7 @@ export function ProductEditor({ product }: { product?: Product }) {
     queryKey: ["branches", "active"],
     queryFn: () => api<Page<Branch>>("branches/?is_active=true&page_size=200"),
   });
-  const [rows, setRows] = useState<Row[]>(() => (product ? product.variants.map(toRow) : [toRow()]));
+  const [rows, setRows] = useState<Row[]>(() => (product ? product.variants.map((v) => toRow(v)) : [toRow()]));
   const [staged, setStaged] = useState<StagedImage[]>([]);
   const [imageError, setImageError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -150,7 +151,7 @@ export function ProductEditor({ product }: { product?: Product }) {
       return { saved, failedImages };
     },
     onSuccess: ({ saved, failedImages }) => {
-      setRows(saved.variants.map(toRow));
+      setRows(saved.variants.map((v) => toRow(v)));
       queryClient.setQueryData(["product", String(saved.id)], saved);
       for (const key of ["products", "stock", "product"]) queryClient.invalidateQueries({ queryKey: [key] });
       if (!product) {
@@ -200,53 +201,144 @@ export function ProductEditor({ product }: { product?: Product }) {
     return failed ? <Alert>{failed.message}</Alert> : <p role="status" className="text-muted">Yuklanmoqda...</p>;
   }
 
+  const hasExtraMeta = Boolean(product && (product.brand || product.model || product.description));
+
   return (
     <form method="post" onSubmit={submit}>
       <PageHeader
         title={product?.name ?? "Yangi mahsulot"}
-        subtitle={product ? "Mahsulot ma'lumotlari, variantlar va narxlarni tahrirlash" : "Asosiy ma'lumotlar, narxlar va mahsulot rasmlarini bir joyda kiriting"}
+        subtitle={product ? "Mahsulot ma'lumotlari, narx va variantlar" : "Nomi, kategoriya, narx va rasmni kiriting — qolgani ixtiyoriy"}
         action={
           <Button type="submit" className="rounded-full px-6" loading={save.isPending}>
             {uploadStep ?? "Saqlash"}
           </Button>
         }
       />
-      <div className="space-y-6">
+      <div className="space-y-5">
         {save.error && <Alert>{save.error.message}</Alert>}
         {save.isSuccess && <Alert tone="success">Mahsulot muvaffaqiyatli saqlandi.</Alert>}
 
-        <section className="glass grid gap-4 rounded-panel p-6 sm:grid-cols-2">
-          <TextField label="Nomi" name="name" required maxLength={200} placeholder="Masalan: Rahbar stoli Executive" defaultValue={product?.name} error={error?.field("name")} />
-          <TextField label="Modeli" name="model" maxLength={120} placeholder="Masalan: EV-2026" defaultValue={product?.model} />
-          <SelectField label="Kategoriya" name="category" required defaultValue={product?.category ?? ""} error={error?.field("category")}>
-            <option value="" disabled>Tanlang</option>
-            {categories.data.map((category) => (
-              <option key={category.id} value={category.id}>{indent(category)}</option>
-            ))}
-          </SelectField>
-          <SelectField label="Brend" name="brand" defaultValue={product?.brand ?? ""}>
-            <option value="">Tanlanmagan</option>
-            {brands.data.map((brand) => (
-              <option key={brand.id} value={brand.id}>{brand.name}</option>
-            ))}
-          </SelectField>
-          <div className="sm:col-span-2">
-            <TextArea label="Tavsifi" name="description" maxLength={5000} placeholder="Mahsulot afzalliklari, materiali, qulayliklari..." defaultValue={product?.description} />
+        {/* 1. Asosiy ma'lumotlar */}
+        <section className="glass space-y-4 rounded-panel p-5 sm:p-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField label="Mahsulot nomi" name="name" required maxLength={200} placeholder="Masalan: Rahbar stoli Executive" defaultValue={product?.name} error={error?.field("name")} autoFocus={!product} />
+            <SelectField label="Kategoriya" name="category" required defaultValue={product?.category ?? ""} error={error?.field("category")}>
+              <option value="" disabled>Tanlang</option>
+              {categories.data.map((category) => (
+                <option key={category.id} value={category.id}>{indent(category)}</option>
+              ))}
+            </SelectField>
           </div>
-          <Checkbox label="Aktiv (arxivlansa yangi hujjatlarda chiqmaydi)" name="is_active" defaultChecked={product?.is_active ?? true} />
-          <Checkbox label="Onlayn do'konda ko'rinadi" name="is_online" defaultChecked={product?.is_online ?? true} />
+
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <Checkbox label="Onlayn do'konda ko'rinadi" name="is_online" defaultChecked={product?.is_online ?? true} />
+            <Checkbox label="Aktiv" name="is_active" defaultChecked={product?.is_active ?? true} />
+          </div>
+
+          <details open={hasExtraMeta} className="group rounded-card border border-line/80 bg-canvas/50 px-4 py-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-extrabold tracking-wide text-muted uppercase">
+              <span>Qo&apos;shimcha ma&apos;lumotlar (Brend, Model, Tavsif)</span>
+              <ChevronDown size={16} aria-hidden className="transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <SelectField label="Brend" name="brand" defaultValue={product?.brand ?? ""}>
+                <option value="">Tanlanmagan</option>
+                {brands.data.map((brand) => (
+                  <option key={brand.id} value={brand.id}>{brand.name}</option>
+                ))}
+              </SelectField>
+              <TextField label="Modeli" name="model" maxLength={120} placeholder="Masalan: EV-2026" defaultValue={product?.model} />
+              <div className="sm:col-span-2">
+                <TextArea label="Tavsifi" name="description" maxLength={5000} rows={2} placeholder="Afzalliklari, materiali, kafolati..." defaultValue={product?.description} />
+              </div>
+            </div>
+          </details>
         </section>
 
-        {/* Yangi mahsulot qo'shishda darhol rasm tanlash bo'limi */}
+        {/* 2. Narx va rang/variantlar */}
+        {rows.map((row, index) => {
+          const bind = (field: (typeof FIELDS)[number]) => ({
+            value: row[field],
+            onChange: (event: { target: { value: string } }) => update(row.key, { [field]: event.target.value }),
+            error: rowError(index, field),
+          });
+          const hasAdvanced = Boolean(
+            row.sku || row.barcode || row.length_mm || row.width_mm || row.height_mm ||
+            Number(row.min_stock) > 0 || Object.values(row.prices).some(Boolean) ||
+            rowError(index, "sku") || rowError(index, "barcode")
+          );
+          return (
+            <section key={row.key} className="glass space-y-4 rounded-panel p-5 sm:p-6">
+              <div className="flex min-h-9 items-center justify-between">
+                <h2 className="text-base font-extrabold sm:text-lg">
+                  {rows.length > 1 ? `Variant ${index + 1}` : "Narx va ko'rinish"}
+                </h2>
+                {!row.id && rows.length > 1 && (
+                  <Button variant="ghost" icon className="size-9 rounded-full text-muted hover:bg-danger-soft hover:text-danger" aria-label={`Variant ${index + 1}: olib tashlash`} onClick={() => setRows(rows.filter((other) => other.key !== row.key))}>
+                    <Trash2 size={16} />
+                  </Button>
+                )}
+              </div>
+
+              {/* Eng muhim 4 ta maydon */}
+              <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <TextField label="Sotuv narxi, so'm" type="number" min={0} step="any" required placeholder="3 500 000" {...bind("price")} />
+                <TextField label="Rangi" maxLength={60} placeholder="Yong'oq / Qora" {...bind("color")} />
+                <TextField label="Materiali" maxLength={60} placeholder="MDF / Charm" {...bind("material")} />
+                <TextField label="Onlayn chegirma narxi" type="number" min={1} step="any" placeholder={row.price || "Ixtiyoriy"} hint="Kamroq bo'lsa aksiya chiqadi" {...bind("online_price")} />
+              </div>
+
+              <details open={hasAdvanced} className="group rounded-card border border-line/80 bg-canvas/50 px-4 py-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-extrabold tracking-wide text-muted uppercase">
+                  <span>Kengaytirilgan (SKU, Shtrix-kod, O&apos;lcham, Filial narxlari)</span>
+                  <ChevronDown size={16} aria-hidden className="transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="mt-4 space-y-4">
+                  <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <TextField label="SKU" maxLength={50} hint="Bo'sh qolsa avtomatik beriladi" {...bind("sku")} />
+                    <TextField label="Shtrix-kod" maxLength={50} {...bind("barcode")} />
+                    <TextField label="Minimal qoldiq" type="number" min={0} {...bind("min_stock")} />
+                    <TextField label="Uzunligi, mm" type="number" min={0} {...bind("length_mm")} />
+                    <TextField label="Kengligi, mm" type="number" min={0} {...bind("width_mm")} />
+                    <TextField label="Balandligi, mm" type="number" min={0} {...bind("height_mm")} />
+                  </div>
+                  <fieldset className="border-t border-line pt-4">
+                    <legend className="sr-only">Filial narxlari</legend>
+                    <p className="mb-3 text-xs text-muted">Filial narxi bo&apos;sh qolsa, umumiy narx ishlaydi.</p>
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                      {branches.data.results.map((branch) => (
+                        <TextField
+                          key={branch.id}
+                          label={`${branch.name}, so'm`}
+                          type="number"
+                          min={0}
+                          step="any"
+                          placeholder={row.price}
+                          value={row.prices[branch.id] ?? ""}
+                          onChange={(event) => update(row.key, { prices: { ...row.prices, [branch.id]: event.target.value } })}
+                        />
+                      ))}
+                    </div>
+                  </fieldset>
+                  {rows.length > 1 && (
+                    <Checkbox label="Variant aktiv" checked={row.is_active} onChange={(event) => update(row.key, { is_active: event.target.checked })} />
+                  )}
+                </div>
+              </details>
+            </section>
+          );
+        })}
+
+        {/* 3. Rasmlar (Yangi mahsulotda darhol yuklash) */}
         {!product && (
-          <section className="glass rounded-panel p-6">
+          <section className="glass rounded-panel p-5 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-extrabold">Mahsulot rasmlari</h2>
-                <p className="text-xs text-muted">Birinchi rasm do&apos;kon va Telegram Mini App da asosiy rasm bo&apos;lib ko&apos;rinadi.</p>
+                <h2 className="text-base font-extrabold sm:text-lg">Mahsulot rasmlari</h2>
+                <p className="text-xs text-muted">Birinchi rasm do&apos;kon va Telegram Mini App da asosiy rasm bo&apos;ladi.</p>
               </div>
               <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-4 text-xs font-bold text-ink transition-colors hover:border-edge hover:bg-subtle focus-within:outline-2 focus-within:outline-accent">
-                <Upload size={16} aria-hidden className="text-accent" /> Rasm tanlash
+                <Upload size={15} aria-hidden className="text-accent" /> Rasm tanlash
                 <input
                   type="file"
                   multiple
@@ -271,15 +363,15 @@ export function ProductEditor({ product }: { product?: Product }) {
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
-              className={`rounded-card border-2 border-dashed p-6 text-center transition-colors ${dragging ? "border-brand bg-accent-soft/40" : "border-line bg-canvas/50"}`}
+              className={`rounded-card border-2 border-dashed p-5 text-center transition-colors ${dragging ? "border-brand bg-accent-soft/40" : "border-line bg-canvas/50"}`}
             >
               {staged.length === 0 ? (
-                <label className="flex cursor-pointer flex-col items-center gap-2">
-                  <span className="grid size-12 place-items-center rounded-2xl bg-accent-soft text-accent">
-                    <ImagePlus size={24} aria-hidden />
+                <label className="flex cursor-pointer flex-col items-center gap-2 py-2">
+                  <span className="grid size-11 place-items-center rounded-2xl bg-accent-soft text-accent">
+                    <ImagePlus size={22} aria-hidden />
                   </span>
                   <span className="text-sm font-bold text-ink">Rasmlarni shu yerga tashlang yoki tanlang</span>
-                  <span className="text-xs text-muted">JPG, PNG yoki WebP • har biri 10 MB gacha • bir nechta tanlash mumkin</span>
+                  <span className="text-xs text-muted">JPG, PNG yoki WebP • har biri 10 MB gacha</span>
                   <input
                     type="file"
                     multiple
@@ -294,7 +386,7 @@ export function ProductEditor({ product }: { product?: Product }) {
                   />
                 </label>
               ) : (
-                <ul className="grid grid-cols-2 gap-4 text-left sm:grid-cols-3 xl:grid-cols-5">
+                <ul className="grid grid-cols-2 gap-3.5 text-left sm:grid-cols-3 xl:grid-cols-5">
                   {staged.map((item, index) => (
                     <li key={item.id} className="overflow-hidden rounded-card border border-line bg-surface p-2">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -319,66 +411,9 @@ export function ProductEditor({ product }: { product?: Product }) {
           </section>
         )}
 
-        {rows.map((row, index) => {
-          const bind = (field: (typeof FIELDS)[number]) => ({
-            value: row[field],
-            onChange: (event: { target: { value: string } }) => update(row.key, { [field]: event.target.value }),
-            error: rowError(index, field),
-          });
-          return (
-            <section key={row.key} className="glass rounded-panel p-6">
-              <div className="mb-4 flex min-h-11 items-center justify-between">
-                <h2 className="text-lg font-extrabold">
-                  {rows.length > 1 ? `Variant ${index + 1}` : "Narx va xususiyatlar"}
-                </h2>
-                {!row.id && rows.length > 1 && (
-                  <Button variant="ghost" icon className="rounded-full text-muted hover:bg-danger-soft hover:text-danger" aria-label={`Variant ${index + 1}: olib tashlash`} onClick={() => setRows(rows.filter((other) => other.key !== row.key))}>
-                    <Trash2 size={18} />
-                  </Button>
-                )}
-              </div>
-              <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <TextField label="SKU" maxLength={50} hint="Bo'sh qolsa avtomatik beriladi" {...bind("sku")} />
-                <TextField label="Shtrix-kod" maxLength={50} {...bind("barcode")} />
-                <TextField label="Rangi" maxLength={60} placeholder="Yong'oq / Qora" {...bind("color")} />
-                <TextField label="Materiali" maxLength={60} placeholder="MDF / Charm" {...bind("material")} />
-                <TextField label="Uzunligi, mm" type="number" min={0} {...bind("length_mm")} />
-                <TextField label="Kengligi, mm" type="number" min={0} {...bind("width_mm")} />
-                <TextField label="Balandligi, mm" type="number" min={0} {...bind("height_mm")} />
-                <TextField label="Minimal qoldiq" type="number" min={0} {...bind("min_stock")} />
-                <TextField label="Umumiy narx, so'm" type="number" min={0} step="any" required {...bind("price")} />
-                <TextField label="Onlayn narx, so'm" type="number" min={1} step="any" placeholder={row.price} hint="Kamroq bo'lsa chegirma chiqadi" {...bind("online_price")} />
-              </div>
-              <fieldset className="mt-5 border-t border-line pt-4">
-                <legend className="sr-only">Filial narxlari</legend>
-                <p className="mb-3 text-xs font-medium text-muted">Filial narxi bo&apos;sh qolsa, umumiy narx ishlaydi.</p>
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  {branches.data.results.map((branch) => (
-                    <TextField
-                      key={branch.id}
-                      label={`${branch.name}, so'm`}
-                      type="number"
-                      min={0}
-                      step="any"
-                      placeholder={row.price}
-                      value={row.prices[branch.id] ?? ""}
-                      onChange={(event) => update(row.key, { prices: { ...row.prices, [branch.id]: event.target.value } })}
-                    />
-                  ))}
-                </div>
-              </fieldset>
-              {rows.length > 1 && (
-                <div className="mt-3">
-                  <Checkbox label="Variant aktiv" checked={row.is_active} onChange={(event) => update(row.key, { is_active: event.target.checked })} />
-                </div>
-              )}
-            </section>
-          );
-        })}
-
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button variant="secondary" className="rounded-full px-5" onClick={() => setRows([...rows, toRow()])}>
-            <Plus size={18} /> Variant qo&apos;shish
+          <Button variant="secondary" className="rounded-full px-5" onClick={() => setRows([...rows, toRow(undefined, rows[rows.length - 1])])}>
+            <Plus size={18} /> Yana rang / variant qo&apos;shish
           </Button>
           <Button type="submit" size="lg" className="rounded-full px-7" loading={save.isPending}>
             {uploadStep ?? (product ? "O'zgarishlarni saqlash" : staged.length ? `Saqlash (${staged.length} rasm bilan)` : "Mahsulotni saqlash")}

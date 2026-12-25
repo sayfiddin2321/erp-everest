@@ -48,13 +48,23 @@ class CustomerSerializer(serializers.ModelSerializer):
         return phone
 
 
+class OtherWarehouseStockSerializer(serializers.Serializer):
+    warehouse = serializers.IntegerField()
+    warehouse_name = serializers.CharField()
+    available = serializers.IntegerField()
+
+
 class SaleProductSerializer(VariantImageMixin, serializers.ModelSerializer):
     price = serializers.DecimalField(**AMOUNT, source="branch_price")
     available = serializers.IntegerField()
+    other_warehouses = OtherWarehouseStockSerializer(many=True, read_only=True, default=list)
 
     class Meta:
         model = ProductVariant
-        fields = ["id", "display_name", "image", "sku", "barcode", "price", "available"]
+        fields = [
+            "id", "display_name", "image", "sku", "barcode", "price", "available",
+            "other_warehouses",
+        ]  # fmt: skip
 
 
 class SaleItemSerializer(ItemSerializer):

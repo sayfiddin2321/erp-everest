@@ -322,9 +322,16 @@ export interface Customer {
   debt: string;
 }
 
+export interface OtherWarehouseStock {
+  warehouse: number;
+  warehouse_name: string;
+  available: number;
+}
+
 export interface SaleProduct extends VariantOption {
   price: string;
   available: number;
+  other_warehouses?: OtherWarehouseStock[];
 }
 
 export type SaleStatus = "pending" | "approved" | "completed" | "rejected" | "cancelled";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { Search } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useDeferredValue, useState } from "react";
 
 import { TextField } from "@/components/ui";
@@ -13,22 +14,31 @@ export function VariantPicker<T extends VariantOption = VariantOption>({
   onPick,
   path = "variants/?",
   details,
+  extraAction,
+  placeholder = "Nom, SKU yoki shtrix-kod (Enter — tez qo'shish)",
 }: {
   onPick: (variant: T) => void;
   /** Qidiruv manzili, "?" bilan. Sotuvda narx va qoldiqli ro'yxat beriladi. */
   path?: string;
   details?: (variant: T) => ReactNode;
+  /** Masalan, omborda yo'q mahsulot uchun boshqa do'kondan so'rov yuborish tugmasi. */
+  extraAction?: (variant: T, close: () => void) => ReactNode;
+  placeholder?: string;
 }) {
   const find = (term: string) => api<Page<T>>(`${path}page_size=8&search=${encodeURIComponent(term)}`);
   const [text, setText] = useState("");
   const [message, setMessage] = useState("");
   const term = useDeferredValue(text.trim());
-  const query = useQuery({ queryKey: ["variants", path, term], queryFn: () => find(term), enabled: term.length > 1 });
+  const query = useQuery({ queryKey: ["variants", path, term], queryFn: () => find(term), enabled: term.length >= 1 });
+
+  const close = () => {
+    setText("");
+    setMessage("");
+  };
 
   function pick(variant: T) {
     onPick(variant);
-    setText("");
-    setMessage("");
+    close();
   }
 
   async function onKeyDown(event: KeyboardEvent) {
@@ -37,7 +47,6 @@ export function VariantPicker<T extends VariantOption = VariantOption>({
     const code = text.trim();
     if (!code) return;
     try {
-      // Skaner tez yozadi: ro'yxat yangilanishini kutmasdan aynan shu kod so'raladi.
       const { results } = await find(code);
       const exact = results.find((v) => [v.barcode, v.sku].some((c) => c?.toLowerCase() === code.toLowerCase()));
       const choice = exact ?? (results.length === 1 ? results[0] : undefined);
@@ -53,8 +62,9 @@ export function VariantPicker<T extends VariantOption = VariantOption>({
       <TextField
         label="Mahsulot qo'shish"
         type="search"
+        leading={<Search size={16} />}
         autoComplete="off"
-        placeholder="Nom, SKU yoki shtrix-kod"
+        placeholder={placeholder}
         value={text}
         hint={message || undefined}
         onChange={(event) => {
@@ -63,21 +73,25 @@ export function VariantPicker<T extends VariantOption = VariantOption>({
         }}
         onKeyDown={onKeyDown}
       />
-      {term.length > 1 && text && query.data && (
-        <ul className="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-control border border-line bg-surface shadow-xl">
-          {query.data.results.map((variant) => (
-            <li key={variant.id}>
-              <button type="button" onClick={() => pick(variant)} className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-accent-soft">
-                <Picture src={variant.image} alt="" className="h-12 w-16 shrink-0 rounded-lg" />
-                <span className="min-w-0">
-                <span className="font-semibold">{variant.display_name}</span>
-                <span className="block text-muted">{[variant.sku, variant.barcode].filter(Boolean).join(", ")}</span>
-                {details?.(variant)}
-                </span>
-              </button>
-            </li>
-          ))}
-          {!query.data.results.length && <li className="px-4 py-3 text-sm text-muted">Mahsulot topilmadi.</li>}
+      {term.length >= 1 && text && query.data && (
+        <ul className="absolute z-30 mt-1.5 max-h-96 w-full divide-y divide-line/60 overflow-y-auto rounded-card border border-line bg-raised shadow-lift">
+          {query.data.results.map((variant) => {
+            const action = extraAction?.(variant, close);
+            return (
+              <li key={variant.id} className="transition-colors hover:bg-subtle/70">
+                <button type="button" onClick={() => pick(variant)} className="flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm">
+                  <Picture src={variant.image} alt="" className="h-12 w-16 shrink-0 rounded-lg bg-subtle" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold">{variant.display_name}</span>
+                    <span className="block text-xs text-muted">{[variant.sku, variant.barcode].filter(Boolean).join(" • ")}</span>
+                    {details?.(variant)}
+                  </span>
+                </button>
+                {action && <div className="px-3.5 pb-3">{action}</div>}
+              </li>
+            );
+          })}
+          {!query.data.results.length && <li className="px-4 py-4 text-center text-sm text-muted">Mahsulot topilmadi.</li>}
         </ul>
       )}
     </div>
