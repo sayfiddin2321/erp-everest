@@ -282,10 +282,19 @@ export function ProductEditor({ product }: { product?: Product }) {
 
               {/* Eng muhim 4 ta maydon */}
               <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <TextField label="Sotuv narxi, so'm" type="number" min={0} step="any" required placeholder="3 500 000" {...bind("price")} />
+                <TextField
+                  label="Tavsiya sotuv narxi, so'm"
+                  type="number"
+                  min={0}
+                  step="any"
+                  required
+                  placeholder="3 500 000"
+                  hint="Do'konlar uchun tavsiya narx (sotuvda xodim o'zgartira oladi)"
+                  {...bind("price")}
+                />
                 <TextField label="Rangi" maxLength={60} placeholder="Yong'oq / Qora" {...bind("color")} />
                 <TextField label="Materiali" maxLength={60} placeholder="MDF / Charm" {...bind("material")} />
-                <TextField label="Onlayn chegirma narxi" type="number" min={1} step="any" placeholder={row.price || "Ixtiyoriy"} hint="Kamroq bo'lsa aksiya chiqadi" {...bind("online_price")} />
+                <TextField label="Onlayn chegirma narxi" type="number" min={1} step="any" placeholder={row.price || "Ixtiyoriy"} hint="Kamroq bo'lsa saytda chegirma chiqadi" {...bind("online_price")} />
               </div>
 
               <details open={hasAdvanced} className="group rounded-card border border-line/80 bg-canvas/50 px-4 py-3">

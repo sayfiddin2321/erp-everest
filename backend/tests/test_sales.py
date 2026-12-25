@@ -381,3 +381,24 @@ def test_sale_products_show_other_warehouses_when_permitted(
     employee.save(update_fields=["granted_permissions"])
     restricted = client.get(f"{URL}products/", {"warehouse": warehouse.pk, "search": "stol"}).data
     assert restricted["results"][0]["other_warehouses"] == []
+
+
+def test_employee_can_set_custom_sale_price_and_profit_tracks_fifo_cost(
+    warehouse, desk, receive_stock, employee, admin, as_user
+):
+    receive_stock(warehouse, (desk, 5, "600"))
+    seller = as_user(employee)
+    # Tavsiya narxi 1000, lekin xodim xaridor bilan 1250 dan kelishib sotdi
+    body = {
+        "warehouse": warehouse.pk,
+        "items": [{"variant": desk.pk, "quantity": 2, "unit_price": "1250"}],
+        "expected_total": "2500",
+        "payments": [{"method": "cash", "amount": "2500"}],
+    }
+    created = post(seller, URL, body)
+    assert created.status_code == 201, created.data
+    assert created.data["total"] == "2500.00"
+    assert created.data["items"][0]["unit_price"] == "1250.00"
+    # Admin foyda hisobini tekshiradi: 2500 - (2 * 600 FIFO kelish narxi) = 1300
+    detail = as_user(admin).get(f"{URL}{created.data['id']}/").data
+    assert detail["cost"] == "1200.00" and detail["profit"] == "1300.00"

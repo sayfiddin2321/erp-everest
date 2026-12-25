@@ -62,16 +62,26 @@ def create_sale(
     discount: Decimal = Decimal(0),
     note: str = "",
 ) -> Sale:
-    """`lines`: [(variant, miqdor), ...]. `expected_total`: xaridorga aytilgan summa."""
+    """`lines`: [(variant, miqdor)] yoki [(variant, miqdor, sotuv_narxi)].
+
+    Xodim sotuv narxini o'zi belgilashi mumkin; berilmasa tavsiya (filial) narxi olinadi.
+    """
     if not warehouse.is_active:
         raise Conflict("Ombor faol emas.")
-    prices = branch_prices(warehouse.branch_id, [variant for variant, _ in lines])
-    for variant, _ in lines:
+    normalized = [
+        (row[0], row[1], row[2] if len(row) > 2 else None)
+        for row in lines
+    ]
+    prices = branch_prices(warehouse.branch_id, [variant for variant, _, _ in normalized])
+    resolved = []
+    for variant, quantity, custom_price in normalized:
         if not variant.is_active or not variant.product.is_active:
             raise Conflict(f"{variant.display_name}: mahsulot arxivda.")
-        if not prices[variant.pk]:
+        unit_price = custom_price if custom_price is not None else prices[variant.pk]
+        if not unit_price or unit_price <= 0:
             raise Conflict(f"{variant.display_name}: sotuv narxi belgilanmagan.")
-    values = [prices[variant.pk] * quantity for variant, quantity in lines]
+        resolved.append((variant, quantity, unit_price))
+    values = [unit_price * quantity for _, quantity, unit_price in resolved]
     subtotal = sum(values)
     if discount > subtotal:
         raise ValidationError({"discount": ["Chegirma sotuv summasidan katta."]})
@@ -94,10 +104,12 @@ def create_sale(
             sale=sale,
             variant=variant,
             quantity=quantity,
-            unit_price=prices[variant.pk],
+            unit_price=unit_price,
             total=value - share,
         )
-        for (variant, quantity), value, share in zip(lines, values, shares, strict=True)
+        for (variant, quantity, unit_price), value, share in zip(
+            resolved, values, shares, strict=True
+        )
     )
     return sale if waits else _complete(sale, checkout, actor)
 

@@ -141,7 +141,10 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         data = form.validated_data
         sale = services.create_sale(
             warehouse=data["warehouse"],
-            lines=[(item["variant"], item["quantity"]) for item in data["items"]],
+            lines=[
+                (item["variant"], item["quantity"], item.get("unit_price"))
+                for item in data["items"]
+            ],
             expected_total=data["expected_total"],
             checkout=form.checkout(),
             actor=request.user,

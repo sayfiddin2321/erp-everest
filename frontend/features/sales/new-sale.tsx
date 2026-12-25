@@ -43,7 +43,7 @@ export function NewSale() {
   const currentWarehouse = warehouses.data?.find((w) => String(w.id) === warehouse);
   const singleWarehouse = (warehouses.data?.length ?? 0) === 1;
 
-  const [lines, setLines] = useState<(SaleProduct & { quantity: string })[]>([]);
+  const [lines, setLines] = useState<(SaleProduct & { quantity: string; unitPrice: string })[]>([]);
   const [discount, setDiscount] = useState("");
   const [customer, setCustomer] = useState<PickedCustomer | null>(null);
   const [payment, setPayment] = useState(noPayment);
@@ -59,12 +59,13 @@ export function NewSale() {
     enabled: Boolean(warehouse),
   });
 
-  const subtotal = cents(lines.reduce((sum, line) => sum + Number(line.price) * Number(line.quantity || 0), 0));
+  const subtotal = cents(lines.reduce((sum, line) => sum + Number(line.unitPrice || 0) * Number(line.quantity || 0), 0));
   const total = cents(subtotal - Number(discount || 0));
   const percent = subtotal ? (Number(discount || 0) / subtotal) * 100 : 0;
   const needsApproval = !isAdmin && subtotal > 0 && Number(discount || 0) > (subtotal * Number(user?.discount_limit ?? 0)) / 100;
   const rest = cents(total - paidOf(payment));
   const setQuantity = (id: number, quantity: string) => setLines(lines.map((line) => (line.id === id ? { ...line, quantity } : line)));
+  const setUnitPrice = (id: number, unitPrice: string) => setLines(lines.map((line) => (line.id === id ? { ...line, unitPrice } : line)));
 
   function addLine(variant: SaleProduct) {
     if (variant.available <= 0) {
@@ -77,7 +78,7 @@ export function NewSale() {
     }
     const present = lines.find((line) => line.id === variant.id);
     if (present) setQuantity(variant.id, String(Number(present.quantity || 0) + 1));
-    else setLines([...lines, { ...variant, quantity: "1" }]);
+    else setLines([...lines, { ...variant, quantity: "1", unitPrice: String(Number(variant.price)) }]);
   }
 
   const create = useMutation({
@@ -88,7 +89,11 @@ export function NewSale() {
         body: {
           warehouse,
           customer: customer?.id ?? null,
-          items: lines.map((line) => ({ variant: line.id, quantity: Number(line.quantity) })),
+          items: lines.map((line) => ({
+            variant: line.id,
+            quantity: Number(line.quantity),
+            unit_price: Number(line.unitPrice),
+          })),
           discount: discount || 0,
           expected_total: total,
           note,
@@ -108,7 +113,8 @@ export function NewSale() {
   }
 
   const hasOverStock = lines.some((line) => Number(line.quantity) > line.available);
-  const blocked = !lines.length || hasOverStock || total < 0 || (!needsApproval && (rest < 0 || (rest > 0 && (!canCredit || !customer))));
+  const hasInvalidPrice = lines.some((line) => !(Number(line.unitPrice) > 0));
+  const blocked = !lines.length || hasOverStock || hasInvalidPrice || total < 0 || (!needsApproval && (rest < 0 || (rest > 0 && (!canCredit || !customer))));
 
   return (
     <>
@@ -208,13 +214,15 @@ export function NewSale() {
 
             {/* Savatdagi mahsulotlar */}
             {lines.length ? (
-              <Table head={["Mahsulot", "Miqdor", "Narxi", "Summa", <span key="x" className="sr-only">Amallar</span>]}>
+              <Table head={["Mahsulot", "Miqdor", "Sotuv narxi, so'm", "Summa", <span key="x" className="sr-only">Amallar</span>]}>
                 {lines.map((line) => {
                   const qty = Number(line.quantity || 0);
+                  const priceNum = Number(line.unitPrice || 0);
+                  const recommended = Number(line.price);
                   const short = qty > line.available;
                   return (
                     <tr key={line.id}>
-                      <td className="min-w-52">
+                      <td className="min-w-48">
                         <span className="flex items-center gap-3">
                           <Picture src={line.image} alt="" className="h-12 w-16 shrink-0 rounded-lg bg-subtle" />
                           <span>
@@ -247,8 +255,30 @@ export function NewSale() {
                           </Button>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap tabular-nums">{formatMoney(line.price)}</td>
-                      <td className="whitespace-nowrap font-extrabold tabular-nums">{formatMoney(Number(line.price) * qty)}</td>
+                      <td className="w-44 min-w-36">
+                        <Cell
+                          editable
+                          required
+                          min={1}
+                          step="any"
+                          label={`${line.display_name}: sotuv narxi`}
+                          value={line.unitPrice}
+                          onChange={(value) => setUnitPrice(line.id, value)}
+                        />
+                        <span className="mt-1 block text-[0.7rem] text-muted tabular-nums">
+                          Tavsiya: {formatMoney(recommended)}
+                          {priceNum !== recommended && (
+                            <button
+                              type="button"
+                              onClick={() => setUnitPrice(line.id, String(recommended))}
+                              className="ml-1.5 font-bold text-accent hover:underline"
+                            >
+                              Qaytarish
+                            </button>
+                          )}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap font-extrabold tabular-nums">{formatMoney(priceNum * qty)}</td>
                       <td className="w-12">
                         <Button variant="ghost" icon className="size-9 rounded-full text-muted hover:bg-danger-soft hover:text-danger" aria-label={`${line.display_name}: olib tashlash`} onClick={() => setLines(lines.filter((other) => other.id !== line.id))}>
                           <Trash2 size={16} />

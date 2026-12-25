@@ -209,6 +209,9 @@ class SaleLineSerializer(serializers.Serializer):
         queryset=ProductVariant.objects.select_related("product")
     )
     quantity = serializers.IntegerField(**QUANTITY)
+    unit_price = serializers.DecimalField(
+        **POSITIVE, required=False, allow_null=True, default=None
+    )
 
 
 class SaleCreateSerializer(CheckoutSerializer):
