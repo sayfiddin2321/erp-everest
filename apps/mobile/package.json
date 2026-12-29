@@ -1,0 +1,21 @@
+{
+  "name": "everest-erp-mobile",
+  "version": "1.0.0",
+  "description": "EVEREST MEBEL — Android APK (Capacitor) ilovasi",
+  "private": true,
+  "scripts": {
+    "sync-config": "node scripts/sync-config.mjs",
+    "cap:add": "node scripts/sync-config.mjs && cap add android",
+    "cap:sync": "node scripts/sync-config.mjs && cap sync android",
+    "cap:assets": "capacitor-assets generate --android --iconBackgroundColor '#121315' --iconBackgroundColorDark '#121315' --splashBackgroundColor '#121315' --splashBackgroundColorDark '#121315'",
+    "build:apk": "node scripts/sync-config.mjs && cap sync android && cd android && gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.2.0",
+    "@capacitor/core": "^7.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.2.0"
+  }
+}

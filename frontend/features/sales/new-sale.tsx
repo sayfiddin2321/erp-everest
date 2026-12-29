@@ -1,12 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, CheckCircle2, Minus, Plus, Send, ShoppingBag, Store, Trash2 } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, Minus, Plus, ShoppingBag, Store, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
-import { Alert, Badge, Button, Modal, PageHeader, SelectField, Table, TextField } from "@/components/ui";
+import { Alert, Badge, Button, PageHeader, SelectField, Table, TextField } from "@/components/ui";
 import { toast } from "@/components/ui/controls";
 import { useAuth, useCan } from "@/features/auth/auth-provider";
 import { moneyKeys } from "@/features/finance/money";
@@ -14,6 +14,7 @@ import { Cell } from "@/features/inventory/document-page";
 import { useWarehouses, warehouseLabel } from "@/features/inventory/use-warehouses";
 import { VariantPicker } from "@/features/inventory/variant-picker";
 import { Picture } from "@/features/store/parts";
+import { QuickTransferModal } from "@/features/transfers/quick-transfer-modal";
 import { api, ApiError, newKey } from "@/lib/api";
 import { cents, formatMoney } from "@/lib/format";
 import type { OtherWarehouseStock, Page, SaleDetail, SaleProduct, Transfer } from "@/types/api";
@@ -374,8 +375,17 @@ export function NewSale() {
       {/* Boshqa do'kondan 1 bosishda mahsulot so'rash oynasi */}
       {asking && currentWarehouse && (
         <QuickTransferModal
-          ask={asking}
-          destination={{ id: currentWarehouse.id, name: warehouseLabel(currentWarehouse) }}
+          target={{
+            variantId: asking.variant.id,
+            displayName: asking.variant.display_name,
+            sku: asking.variant.sku,
+            price: asking.variant.price,
+            image: asking.variant.image,
+            sources: asking.variant.other_warehouses ?? [asking.source],
+            initialSourceId: asking.source.warehouse,
+          }}
+          destinations={[{ id: currentWarehouse.id, name: warehouseLabel(currentWarehouse) }]}
+          defaultNote="Mijoz kutmoqda — sotuv oynasidan so'rov"
           onClose={() => setAsking(null)}
           onSent={(transfer) => {
             setAsking(null);
@@ -386,97 +396,5 @@ export function NewSale() {
         />
       )}
     </>
-  );
-}
-
-function QuickTransferModal({
-  ask,
-  destination,
-  onClose,
-  onSent,
-}: {
-  ask: TransferAsk;
-  destination: { id: number; name: string };
-  onClose: () => void;
-  onSent: (transfer: Transfer) => void;
-}) {
-  const options = ask.variant.other_warehouses ?? [ask.source];
-  const [sourceId, setSourceId] = useState(String(ask.source.warehouse));
-  const chosen = options.find((item) => String(item.warehouse) === sourceId) ?? ask.source;
-  const [qty, setQty] = useState(1);
-  const [note, setNote] = useState("Mijoz kutmoqda — sotuv oynasidan so'rov");
-
-  const send = useMutation({
-    mutationFn: async () => {
-      const created = await api<Transfer>("transfers/", {
-        method: "POST",
-        body: {
-          source: chosen.warehouse,
-          destination: destination.id,
-          note,
-          items: [{ variant: ask.variant.id, quantity: qty }],
-        },
-      });
-      return api<Transfer>(`transfers/${created.id}/submit/`, { method: "POST", body: {} });
-    },
-    onSuccess: onSent,
-  });
-
-  return (
-    <Modal title="Boshqa do'kondan mahsulot so'rash" onClose={onClose}>
-      <form
-        method="post"
-        onSubmit={(event) => {
-          event.preventDefault();
-          send.mutate();
-        }}
-        className="space-y-4"
-      >
-        {send.error && <Alert>{send.error instanceof ApiError ? send.error.detail : send.error.message}</Alert>}
-
-        <div className="flex items-center gap-3 rounded-card border border-line bg-canvas/60 p-3">
-          <Picture src={ask.variant.image} alt="" className="h-14 w-18 shrink-0 rounded-lg bg-subtle" />
-          <div className="min-w-0">
-            <b className="block truncate text-sm font-extrabold">{ask.variant.display_name}</b>
-            <span className="block text-xs text-muted">{ask.variant.sku} • {formatMoney(ask.variant.price)}</span>
-          </div>
-        </div>
-
-        <SelectField label="Qaysi do'kondan / ombordan so'raladi" value={sourceId} onChange={(event) => { setSourceId(event.target.value); setQty(1); }}>
-          {options.map((item) => (
-            <option key={item.warehouse} value={item.warehouse}>
-              {item.warehouse_name} ({item.available} ta bor)
-            </option>
-          ))}
-        </SelectField>
-
-        <div className="rounded-control border border-line bg-canvas/50 px-4 py-2.5 text-sm">
-          <span className="text-xs text-muted">Qayerga keladi (mening omborim):</span>
-          <b className="block font-bold">{destination.name}</b>
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-sm font-semibold">So&apos;ralayotgan miqdor (maks. {chosen.available} ta)</label>
-          <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface p-1">
-            <Button variant="ghost" icon className="size-9 rounded-full" disabled={qty <= 1} onClick={() => setQty(Math.max(1, qty - 1))}>
-              <Minus size={15} />
-            </Button>
-            <span className="min-w-10 text-center text-base font-extrabold tabular-nums">{qty}</span>
-            <Button variant="ghost" icon className="size-9 rounded-full" disabled={qty >= chosen.available} onClick={() => setQty(Math.min(chosen.available, qty + 1))}>
-              <Plus size={15} />
-            </Button>
-          </div>
-        </div>
-
-        <TextField label="Izoh" maxLength={400} value={note} onChange={(event) => setNote(event.target.value)} />
-
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="secondary" className="rounded-full" onClick={onClose}>Bekor qilish</Button>
-          <Button type="submit" className="rounded-full px-5" loading={send.isPending}>
-            <Send size={15} aria-hidden /> So&apos;rovni yuborish
-          </Button>
-        </div>
-      </form>
-    </Modal>
   );
 }

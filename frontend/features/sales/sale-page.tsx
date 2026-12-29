@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Printer } from "lucide-react";
+import { CheckCircle2, Plus, Printer } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -75,6 +75,25 @@ function Details({ sale }: { sale: SaleDetail }) {
       />
       <div className="space-y-5">
         {action.error && <Alert>{action.error instanceof ApiError ? action.error.detail : action.error.message}</Alert>}
+        {done && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-success/25 bg-success-soft px-4 py-3.5 text-sm">
+            <span className="flex items-center gap-2 font-bold text-success">
+              <CheckCircle2 size={18} aria-hidden />
+              Sotuv rasmiylashtirildi — mijozga chek chiqarib berishingiz mumkin.
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" className="rounded-full px-4" onClick={() => setDialog("receipt")}>
+                <Printer size={15} aria-hidden /> Chek chiqarish
+              </Button>
+              <Link
+                href="/erp/sales/new"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-xs font-extrabold text-ink transition-colors hover:border-edge hover:bg-subtle"
+              >
+                <Plus size={14} aria-hidden /> Yangi sotuv
+              </Link>
+            </div>
+          </div>
+        )}
         <section className="glass rounded-card p-6">
           <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
             <Info label="Holati"><Badge tone={status.tone}>{status.label}</Badge></Info>

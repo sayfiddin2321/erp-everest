@@ -29,7 +29,7 @@ import { loadTelegram, rememberStaff } from "@/lib/telegram";
 function target(staff: boolean, start: string | undefined, to: string | null): string {
   const product = /^p(\d{1,15})$/.exec(start ?? "");
   if (product) return `/mahsulot/${product[1]}`;
-  if (to && /^\/buyurtma\/holat$/.test(to)) return to;
+  if (to && /^\/(katalog|aksiyalar|savat|sevimlilar|aloqa|buyurtma\/holat)$/.test(to)) return to;
   if (staff) return to && /^\/erp\/[\w/?=&-]*$/.test(to) ? to : "/erp/dashboard";
   return "/";
 }
@@ -189,7 +189,7 @@ export function MiniApp() {
         </div>
 
         {/* Bottom 5-Tab Navigation */}
-        <nav aria-label="Mini App menyusi" className="tabbar absolute inset-x-0 bottom-0 z-20 border-t border-line pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label="Mini App menyusi" className="tabbar fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[26.5rem] border-t border-line pb-[env(safe-area-inset-bottom)] sm:sticky">
           <ul className="grid grid-cols-5">
             {navTabs.map(({ href, label, icon: Icon, active, count }) => (
               <li key={label}>

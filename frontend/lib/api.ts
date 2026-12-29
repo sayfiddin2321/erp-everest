@@ -125,11 +125,28 @@ export function upload<T>(path: string, file: File): Promise<T> {
   return api<T>(path, { method: "POST", body });
 }
 
-/** Himoyalangan fayl: havola orqali emas, token bilan yuklanadi. */
+/** Himoyalangan fayl: havola orqali emas, token bilan yuklanadi. Android APK da Downloads/EVEREST ga saqlaydi. */
 export async function download(path: string, name: string): Promise<void> {
   const response = await authorized(path);
   if (!response.ok) return parse(response);
-  const url = URL.createObjectURL(await response.blob());
+  const blob = await response.blob();
+  const android = (window as unknown as {
+    EverestAndroid?: { saveFile?: (base64: string, filename: string, mime: string) => boolean };
+  }).EverestAndroid;
+  if (android?.saveFile) {
+    const base64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const value = String(reader.result || "");
+        resolve(value.includes(",") ? value.split(",")[1] : value);
+      };
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    android.saveFile(base64, name, blob.type || "application/octet-stream");
+    return;
+  }
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;

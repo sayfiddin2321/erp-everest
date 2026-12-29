@@ -11,3 +11,13 @@ backend/private_media/
 backend/staticfiles/
 *.tsbuildinfo
 backups/
+apps/desktop/dist/
+apps/desktop/runtime-config.json
+apps/desktop/assets/
+apps/mobile/www/
+apps/mobile/assets/
+apps/mobile/android/app/build/
+apps/mobile/android/.gradle/
+apps/mobile/android/build/
+frontend/public/downloads/*.apk
+frontend/public/downloads/*.exe

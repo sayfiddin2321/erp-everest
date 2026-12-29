@@ -75,9 +75,40 @@ def app_link(start: str = "") -> str:
     return f"https://t.me/{settings.TELEGRAM_BOT_USERNAME}{app}?startapp{start and f'={start}'}"
 
 
+def app_url(path: str = "") -> str:
+    return f"{settings.SITE_URL}/tg{path and f'?to={quote(path)}'}"
+
+
 def app_button(text: str, path: str = "") -> dict:
     """Shaxsiy chatdagi tugma. Telegram faqat HTTPS manzilni qabul qiladi."""
     if not settings.SITE_URL.startswith("https://"):
         return {}
-    url = f"{settings.SITE_URL}/tg{path and f'?to={quote(path)}'}"
-    return {"reply_markup": {"inline_keyboard": [[{"text": text, "web_app": {"url": url}}]]}}
+    return {"reply_markup": {"inline_keyboard": [[{"text": text, "web_app": {"url": app_url(path)}}]]}}
+
+
+def menu_keyboard(staff: bool = False) -> dict:
+    """Kiritish qatori yonidagi 4 ta to'rtburchak (Reply Keyboard) tugmalari."""
+    https = settings.SITE_URL.startswith("https://")
+
+    def btn(text: str, path: str = "") -> dict:
+        if path and https:
+            return {"text": text, "web_app": {"url": app_url(path)}}
+        return {"text": text}
+
+    if staff:
+        rows = [
+            [btn("📊 ERP Panel", "/erp/dashboard"), btn("🛍 Katalog", "/katalog")],
+            [btn("📦 Buyurtmalar", "/erp/orders"), btn("📞 Aloqa")],
+        ]
+    else:
+        rows = [
+            [btn("🛍 Katalog", "/katalog"), btn("🔥 Aksiyalar", "/aksiyalar")],
+            [btn("📦 Buyurtmalarim", "/buyurtma/holat"), btn("📞 Aloqa")],
+        ]
+    return {
+        "reply_markup": {
+            "keyboard": rows,
+            "resize_keyboard": True,
+            "is_persistent": True,
+        }
+    }

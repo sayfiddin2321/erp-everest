@@ -145,6 +145,55 @@ function RecentActions() {
   );
 }
 
+function QuickCards({ isAdmin }: { isAdmin: boolean }) {
+  const canSell = useCan("sale.create");
+  const canStock = useCan("stock.view");
+  const canTransfer = useCan("transfer.request") || useCan("transfer.approve");
+  const canPurchase = useCan("stock.receive");
+  const canOrders = useCan("order.view") || useCan("order.manage");
+
+  const items: { href: string; title: string; hint: string; icon: LucideIcon; accent?: boolean; show: boolean }[] = [
+    { href: "/erp/sales/new", title: "Yangi sotuv (POS)", hint: "Tez sotish va chek chiqarish", icon: Plus, accent: true, show: canSell },
+    { href: "/erp/inventory", title: "Barcha do'konlar qoldig'i", hint: "Qoldiqni ko'rish va 1 bosishda so'rash", icon: Boxes, show: canStock },
+    { href: "/erp/transfers", title: "Do'konlararo ko'chirish", hint: "So'rovlar, jo'natish va qabul qilish", icon: ArrowLeftRight, show: canTransfer },
+    { href: "/erp/purchases", title: "Omborga kirim", hint: "Yangi partiya va Excel import", icon: ArrowDownToLine, show: canPurchase },
+    { href: "/erp/orders", title: "Onlayn buyurtmalar", hint: "Sayt va Telegramdan kelgan buyurtmalar", icon: ShoppingCart, show: canOrders && !canPurchase },
+    { href: "/erp/products/new", title: "Mahsulot qo'shish", hint: "Rasm va tavsiya narx bilan 10 soniyada", icon: PackageSearch, show: isAdmin },
+  ].filter((item) => item.show).slice(0, 4);
+
+  if (!items.length) return null;
+
+  return (
+    <section aria-label="Kunlik tezkor amallar">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {items.map(({ href, title, hint, icon: Icon, accent }) => (
+          <Link
+            key={href}
+            href={href}
+            className={`group flex items-start gap-3.5 rounded-panel border p-4 transition-all hover:-translate-y-0.5 hover:shadow-lift ${
+              accent
+                ? "border-brand/30 bg-brand text-white shadow-brand"
+                : "glass border-line hover:border-edge"
+            }`}
+          >
+            <span
+              className={`grid size-11 shrink-0 place-items-center rounded-xl ${
+                accent ? "bg-white/18 text-white" : "bg-accent-soft text-accent"
+              }`}
+            >
+              <Icon size={20} aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <b className="block text-sm font-extrabold leading-snug">{title}</b>
+              <span className={`mt-0.5 block text-xs leading-snug ${accent ? "text-white/85" : "text-muted"}`}>{hint}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "super_admin";
@@ -154,6 +203,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-7">
       <Welcome name={user?.display_name ?? ""} isAdmin={isAdmin} />
+      <QuickCards isAdmin={isAdmin} />
       <Waiting />
       <TodayStrip />
       {seesReports && <Overview />}

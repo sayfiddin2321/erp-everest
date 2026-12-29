@@ -1,0 +1,19 @@
+{
+  "updatedAt": "2026-12-29",
+  "android": {
+    "version": "1.0.0",
+    "filename": "Everest-ERP.apk",
+    "url": "/downloads/Everest-ERP.apk",
+    "fallbackUrl": "https://github.com/sayfiddin2321/erp-everest/actions/workflows/build-apps.yml",
+    "notes": "Bitta serverga so'rovsiz ulanish, Orqaga tugmasi, native chek chop etish va Excel fayllarni Downloads/EVEREST ga saqlash."
+  },
+  "windows": {
+    "version": "1.0.0",
+    "setupFilename": "Everest-ERP-1.0.0-Setup.exe",
+    "setupUrl": "/downloads/Everest-ERP-1.0.0-Setup.exe",
+    "portableFilename": "Everest-ERP-1.0.0-Portable.exe",
+    "portableUrl": "/downloads/Everest-ERP-1.0.0-Portable.exe",
+    "fallbackUrl": "https://github.com/sayfiddin2321/erp-everest/actions/workflows/build-apps.yml",
+    "notes": "Do'kon kassa kompyuterlari uchun to'liq ekran (F11), 80mm/A4 chek chop etish va yagona serverga avtomatik ulanish."
+  }
+}

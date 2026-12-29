@@ -338,6 +338,12 @@ class StockSerializer(CostFieldsMixin, VariantImageMixin, serializers.ModelSeria
         ]  # fmt: skip
 
 
+class StockPlaceOptionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    label = serializers.CharField()
+    is_own = serializers.BooleanField()
+
+
 class StockSummarySerializer(CostFieldsMixin, serializers.Serializer):
     cost_fields = ("value",)
 

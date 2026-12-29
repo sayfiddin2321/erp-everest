@@ -25,6 +25,7 @@ import {
   Repeat,
   ShoppingBag,
   ShoppingCart,
+  Smartphone,
   Store,
   TrendingUp,
   Truck,
@@ -38,6 +39,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Alert, Button } from "@/components/ui";
+import { AppUpdateBanner } from "@/features/apps/update-banner";
 import { useAuth, useCan } from "@/features/auth/auth-provider";
 import { TwoFactorGate } from "@/features/auth/two-factor";
 import { useOrderTodo } from "@/features/orders/use-orders";
@@ -96,6 +98,7 @@ const groups: { title?: string; items: NavItem[] }[] = [
       { href: "/erp/employees", label: "Xodimlar", icon: Users, adminOnly: true },
       { href: "/erp/audit", label: "Amallar tarixi", icon: History, adminOnly: true },
       { href: "/erp/system", label: "Tizim holati", icon: Activity, adminOnly: true },
+      { href: "/erp/apps", label: "Ilovalar (APK / PC)", icon: Smartphone },
       { href: "/erp/help", label: "Qo'llanma", icon: HelpCircle },
       { href: "/erp/profile", label: "Profil", icon: UserRound },
     ],
@@ -164,7 +167,15 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
           <Logo />
           <span className="rounded-md bg-white/12 px-2 py-0.5 text-[0.65rem] font-extrabold tracking-widest uppercase">ERP</span>
         </Link>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
+          {canSell && (
+            <Link
+              href="/erp/sales/new"
+              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-brand px-3 text-xs font-extrabold text-white shadow-xs"
+            >
+              <Plus size={14} aria-hidden /> Sotuv
+            </Link>
+          )}
           <ThemeToggle className="hover:bg-white/10" />
           <button type="button" aria-label="Menyuni ochish" onClick={() => setMenuOpen(true)} className="grid size-10 place-items-center rounded-full hover:bg-white/10">
             <Menu size={20} />
@@ -285,6 +296,7 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
 
         <main className="min-w-0 flex-1 p-4 max-lg:pb-24 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-[96rem]">
+            <AppUpdateBanner />
             {current && !allowed(current) ? <Alert>Bu bo&apos;lim uchun ruxsatingiz yo&apos;q.</Alert> : children}
           </div>
         </main>

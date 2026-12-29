@@ -36,6 +36,37 @@ function toggle<T>(list: T[], item: T, on: boolean): T[] {
   return on ? [...list, item] : list.filter((other) => other !== item);
 }
 
+const ROLE_PRESETS: { id: string; label: string; hint: string; codes: string[] }[] = [
+  {
+    id: "seller",
+    label: "Sotuvchi / Kassir",
+    hint: "Sotuv, chek, qoldiq va boshqa do'kondan so'rash",
+    codes: ["product.view", "stock.view", "stock.view_all", "transfer.request", "sale.create", "sale.discount", "order.view", "order.manage"],
+  },
+  {
+    id: "manager",
+    label: "Do'kon menejeri",
+    hint: "Sotuv, kirim/chiqim, ko'chirishni tasdiqlash, kassa",
+    codes: [
+      "product.view", "stock.view", "stock.view_all", "stock.receive", "stock.writeoff", "stock.count",
+      "transfer.request", "transfer.approve", "sale.create", "sale.discount", "sale.credit", "sale.refund",
+      "expense.create", "cash.manage", "order.view", "order.manage", "report.view",
+    ],
+  },
+  {
+    id: "warehouse",
+    label: "Omborchi",
+    hint: "Kirim, chiqim, inventarizatsiya va ko'chirishlar",
+    codes: ["product.view", "stock.view", "stock.view_all", "stock.receive", "stock.writeoff", "stock.count", "transfer.request", "transfer.approve"],
+  },
+  {
+    id: "accountant",
+    label: "Buxgalter",
+    hint: "Tannarx, kassa, xarajat, hisobot va kuzatuv",
+    codes: ["product.view", "cost.view", "stock.view", "stock.view_all", "cash.manage", "expense.create", "supplier.pay", "report.view", "activity.view_all"],
+  },
+];
+
 function Fields({ user, onClose, branches, permissions }: Props & { branches: Branch[]; permissions: PermissionOption[] }) {
   const queryClient = useQueryClient();
   const [role, setRole] = useState<Role>(user?.role ?? "employee");
@@ -144,7 +175,30 @@ function Fields({ user, onClose, branches, permissions }: Props & { branches: Br
             {error?.field("assignments") && <p className="text-sm text-danger">{error.field("assignments")}</p>}
           </fieldset>
           <fieldset>
-            <legend className="mb-1 text-sm font-semibold">Ruxsatlar</legend>
+            <legend className="mb-2 text-sm font-semibold">Tayyor lavozim (1 bosishda ruxsat berish)</legend>
+            <div className="mb-4 grid gap-2 sm:grid-cols-2">
+              {ROLE_PRESETS.map((preset) => {
+                const available = new Set(permissions.map((p) => p.code));
+                const presetCodes = preset.codes.filter((c) => available.has(c));
+                const active = presetCodes.length === granted.length && presetCodes.every((c) => granted.includes(c));
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setGranted(presetCodes)}
+                    className={`rounded-card border p-3 text-left transition-all ${
+                      active
+                        ? "border-brand bg-accent-soft/80 shadow-xs"
+                        : "border-line bg-surface hover:border-edge hover:bg-subtle/60"
+                    }`}
+                  >
+                    <b className="block text-sm font-extrabold">{preset.label}</b>
+                    <span className="mt-0.5 block text-xs text-muted">{preset.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mb-1.5 text-xs font-bold tracking-wide text-muted uppercase">Alohida ruxsatlarni sozlash</p>
             <div className="grid gap-x-4 sm:grid-cols-2">
               {permissions.map(({ code, label }) => (
                 <Checkbox key={code} label={label} checked={granted.includes(code)} onChange={(e) => setGranted(toggle(granted, code, e.target.checked))} />

@@ -103,13 +103,17 @@ export function ProductCard({ product, eager = false }: { product: StoreProduct;
         </div>
       </div>
 
-      <span className="pointer-events-none absolute top-2.5 left-2.5 flex flex-col items-start gap-1.5">
+      <span className="pointer-events-none absolute top-2.5 right-12 left-2.5 flex flex-col items-start gap-1">
         {percent > 0 && (
-          <span className="rounded-full bg-brand px-2.5 py-1 text-[0.7rem] leading-none font-extrabold text-white shadow-xs tabular-nums">
+          <span className="rounded-full bg-brand px-2 py-0.5 text-[0.6875rem] leading-tight font-extrabold text-white shadow-xs tabular-nums">
             −{percent}%
           </span>
         )}
-        {product.availability !== "in_stock" && <Stock value={product.availability} />}
+        {product.availability !== "in_stock" && (
+          <span className="max-w-full [&>*]:max-w-full [&>*]:truncate [&>*]:text-[0.65rem]">
+            <Stock value={product.availability} />
+          </span>
+        )}
       </span>
       <FavoriteButton id={product.id} name={product.name} className="absolute top-2.5 right-2.5 z-10 backdrop-blur-md" />
     </article>

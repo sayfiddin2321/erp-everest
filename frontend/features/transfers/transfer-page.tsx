@@ -11,7 +11,7 @@ import { Cell, Info } from "@/features/inventory/document-page";
 import { VariantPicker } from "@/features/inventory/variant-picker";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime, formatMoney } from "@/lib/format";
-import type { Transfer, TransferAction, TransferItem, TransferResolution } from "@/types/api";
+import type { Transfer, TransferAction, TransferItem, TransferResolution, TransferStatus } from "@/types/api";
 
 import { transferStatuses } from "./use-transfers";
 
@@ -166,6 +166,7 @@ function Editor({ transfer }: { transfer: Transfer }) {
         />
         <div className="space-y-5">
           {action.error && <Alert>{error?.field("items") ?? action.error.message}</Alert>}
+          <TransferStepper status={transfer.status} />
           <section className="glass rounded-card p-6">
             <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
               <Info label="Holati"><Badge tone={status.tone}>{status.label}</Badge></Info>
@@ -280,6 +281,44 @@ function Difference({ item, canResolve, busy, onResolve }: { item: TransferItem;
         </span>
       )}
     </>
+  );
+}
+
+function TransferStepper({ status }: { status: TransferStatus }) {
+  if (status === "rejected" || status === "cancelled") return null;
+  const steps: { key: TransferStatus[]; label: string }[] = [
+    { key: ["draft"], label: "Qoralama" },
+    { key: ["pending"], label: "So'rov yuborildi" },
+    { key: ["approved", "preparing"], label: "Tasdiqlandi" },
+    { key: ["in_transit"], label: "Yo'lda" },
+    { key: ["received"], label: "Qabul qilindi" },
+  ];
+  const current = steps.findIndex((step) => step.key.includes(status));
+  return (
+    <ol className="glass grid grid-cols-5 gap-2 rounded-panel p-3.5 text-center text-xs">
+      {steps.map((step, index) => {
+        const done = index < current;
+        const active = index === current;
+        return (
+          <li key={step.label} className="flex flex-col items-center gap-1.5">
+            <span
+              className={`grid size-7 place-items-center rounded-full text-xs font-extrabold tabular-nums transition-colors ${
+                done
+                  ? "bg-success text-white"
+                  : active
+                    ? "bg-brand text-white shadow-brand"
+                    : "bg-subtle text-muted"
+              }`}
+            >
+              {done ? "✓" : index + 1}
+            </span>
+            <span className={`leading-tight ${active ? "font-extrabold text-ink" : done ? "font-semibold text-success" : "text-muted"}`}>
+              {step.label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

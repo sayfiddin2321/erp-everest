@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EVEREST ERP — Ulanish</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121315;
+      --card: #1c1e22;
+      --line: #2d3138;
+      --text: #f5f6f8;
+      --muted: #9aa0aa;
+      --brand: #e51d2a;
+      --brand-hover: #c91622;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at top, rgba(229, 29, 42, 0.16), transparent 46%), var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--brand);
+    }
+    h1 {
+      margin: 16px 0 8px;
+      font-size: 22px;
+      line-height: 1.3;
+    }
+    p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .url-box {
+      margin-top: 16px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #14161a;
+      border: 1px solid var(--line);
+      font-size: 13px;
+      color: #d6dae2;
+      word-break: break-all;
+    }
+    .actions {
+      margin-top: 22px;
+      display: flex;
+      gap: 10px;
+    }
+    button {
+      flex: 1;
+      height: 44px;
+      border: 0;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .primary {
+      background: var(--brand);
+      color: #fff;
+    }
+    .primary:hover { background: var(--brand-hover); }
+    .secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+    .secondary:hover { background: rgba(255, 255, 255, 0.06); }
+    .admin-toggle {
+      margin-top: 18px;
+      text-align: center;
+    }
+    .admin-toggle a {
+      color: var(--muted);
+      font-size: 12px;
+      text-decoration: none;
+    }
+    .admin-toggle a:hover { color: var(--text); text-decoration: underline; }
+    .settings {
+      margin-top: 18px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      display: none;
+    }
+    .settings.open { display: block; }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      height: 42px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #14161a;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus { border-color: var(--brand); }
+    .err {
+      margin-top: 8px;
+      color: #ff7b84;
+      font-size: 12px;
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="logo"><span class="dot"></span> EVEREST MEBEL ERP</div>
+    <h1 id="title">Server bilan aloqa yo'q</h1>
+    <p id="desc">Internet ulanishini yoki server ishlayotganini tekshiring va qayta urinib ko'ring.</p>
+    <div class="url-box" id="urlBox">...</div>
+
+    <div class="actions">
+      <button class="primary" id="retryBtn">Qayta urinish</button>
+    </div>
+
+    <div class="admin-toggle">
+      <a href="#" id="toggleSettings">Administrator: server manzilini o'zgartirish</a>
+    </div>
+
+    <form class="settings" id="settingsForm">
+      <label for="serverInput">Markaziy server manzili (bir marta saqlanadi)</label>
+      <input id="serverInput" type="url" placeholder="https://erp.everestmebel.uz" required />
+      <div class="err" id="errText"></div>
+      <div class="actions" style="margin-top: 12px;">
+        <button type="button" class="secondary" id="resetBtn">Standart</button>
+        <button type="submit" class="primary">Saqlash va ulanish</button>
+      </div>
+    </form>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const settingsForm = document.getElementById("settingsForm");
+    const urlBox = document.getElementById("urlBox");
+    const serverInput = document.getElementById("serverInput");
+    const errText = document.getElementById("errText");
+
+    if (params.get("mode") === "settings") {
+      document.getElementById("title").textContent = "Server sozlamasi";
+      document.getElementById("desc").textContent = "Barcha xodimlar bitta serverga ulanadi. Saqlangach qayta so'ralmaydi.";
+      settingsForm.classList.add("open");
+    }
+
+    window.everestDesktop.getConfig().then((cfg) => {
+      urlBox.textContent = cfg.serverUrl;
+      serverInput.value = cfg.serverUrl;
+    });
+
+    document.getElementById("retryBtn").addEventListener("click", () => {
+      window.everestDesktop.retry();
+    });
+
+    document.getElementById("toggleSettings").addEventListener("click", (e) => {
+      e.preventDefault();
+      settingsForm.classList.toggle("open");
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", async () => {
+      await window.everestDesktop.saveServer("");
+    });
+
+    settingsForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errText.textContent = "";
+      try {
+        await window.everestDesktop.saveServer(serverInput.value);
+      } catch (err) {
+        errText.textContent = err.message || "Xatolik yuz berdi";
+      }
+    });
+  </script>
+</body>
+</html>

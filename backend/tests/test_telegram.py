@@ -478,3 +478,24 @@ def test_long_polling_waits_longer_than_telegram(telegram, monkeypatch):
     monkeypatch.setattr(client, "_request", request)
     assert client.call("getUpdates", wait=25, offset=0) == []
     assert seen["timeout"] == 25 and seen["http"] > 25
+
+
+def test_bot_reply_keyboard_and_commands(telegram, employee):
+    assert update(message("/start", telegram_id=901)).status_code == 200
+    sent = telegram.sent(901)[-1]
+    rows = sent["reply_markup"]["keyboard"]
+    labels = [btn["text"] for row in rows for btn in row]
+    assert "🛍 Katalog" in labels and "📞 Aloqa" in labels
+    assert rows[0][0]["web_app"]["url"] == "https://mebel.test/tg?to=/katalog"
+
+    assert update(message("/katalog", telegram_id=901)).status_code == 200
+    cat = telegram.sent(901)[-1]
+    assert cat["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"] == "https://mebel.test/tg?to=/katalog"
+
+    assert update(message("📞 Aloqa", telegram_id=901)).status_code == 200
+    assert "Everest Mebel" in telegram.sent(901)[-1]["text"]
+
+    connect(employee, 902)
+    assert update(message("/start", telegram_id=902)).status_code == 200
+    staff_rows = telegram.sent(902)[-1]["reply_markup"]["keyboard"]
+    assert staff_rows[0][0]["web_app"]["url"] == "https://mebel.test/tg?to=/erp/dashboard"

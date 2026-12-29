@@ -32,6 +32,7 @@ from .serializers import (
     RefreshResultSerializer,
     ReverseSerializer,
     StockCountSerializer,
+    StockPlaceOptionSerializer,
     StockSerializer,
     StockSummarySerializer,
     SupplierSerializer,
@@ -321,6 +322,20 @@ class StockViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     @extend_schema(parameters=[OpenApiParameter("warehouse", int), OpenApiParameter("branch", int)])
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
+
+    @extend_schema(responses=StockPlaceOptionSerializer(many=True), filters=False)
+    @action(detail=False, pagination_class=None, filterset_class=None)
+    def places(self, request):
+        """Qoldiq sahifasi filtri uchun xodim ko'ra oladigan barcha faol omborlar."""
+        warehouses = (
+            selectors.visible_warehouses(request.user)
+            .filter(is_active=True)
+            .select_related("branch")
+            .order_by("branch__name", "name")
+        )
+        own = set(request.user.accessible_warehouses().values_list("pk", flat=True))
+        rows = [{"id": w.pk, "label": str(w), "is_own": w.pk in own} for w in warehouses]
+        return Response(StockPlaceOptionSerializer(rows, many=True).data)
 
 
 class StockSummaryView(APIView):

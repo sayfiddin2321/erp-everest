@@ -110,26 +110,56 @@ export function TransferList() {
         </SelectField>
       </div>
       <DataState query={query} empty={query.data?.count === 0 && "Ko'chirish topilmadi."}>
-        <Table head={["Raqam", "Holati", "Qayerdan", "Qayerga", "Mahsulot", "Yaratdi", "Sana"]}>
+        {/* Mobile Transfer Cards */}
+        <ul className="space-y-3 sm:hidden">
           {query.data?.results.map((transfer) => {
             const status = transferStatuses[transfer.status];
             const unresolved = transfer.items.some((item) => item.difference && !item.resolution);
             return (
-              <tr key={transfer.id}>
-                <td className="whitespace-nowrap"><Link href={`/erp/transfers/${transfer.id}`} className="font-semibold hover:text-accent">{transfer.number}</Link></td>
-                <td>
-                  <Badge tone={status.tone}>{status.label}</Badge>
-                  {unresolved && <span className="mt-1 block"><Badge tone="danger">Farq bor</Badge></span>}
-                </td>
-                <td className="min-w-36">{transfer.source_name}</td>
-                <td className="min-w-36">{transfer.destination_name}</td>
-                <td className="whitespace-nowrap tabular-nums">{transfer.items.length} xil</td>
-                <td>{transfer.created_by_name}</td>
-                <td className="whitespace-nowrap tabular-nums">{formatDateTime(transfer.created_at)}</td>
-              </tr>
+              <li key={transfer.id}>
+                <Link href={`/erp/transfers/${transfer.id}`} className="glass block rounded-card p-4 transition-colors hover:border-edge">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-extrabold">{transfer.number}</span>
+                    <div className="flex flex-wrap justify-end gap-1">
+                      <Badge tone={status.tone} dot>{status.label}</Badge>
+                      {unresolved && <Badge tone="danger">Farq bor</Badge>}
+                    </div>
+                  </div>
+                  <p className="mt-2 text-sm font-semibold">
+                    {transfer.source_name} <span className="text-muted">→</span> {transfer.destination_name}
+                  </p>
+                  <div className="mt-2.5 flex items-center justify-between border-t border-line/70 pt-2 text-xs text-muted">
+                    <span>{transfer.items.length} xil • {transfer.created_by_name}</span>
+                    <span className="tabular-nums">{formatDateTime(transfer.created_at)}</span>
+                  </div>
+                </Link>
+              </li>
             );
           })}
-        </Table>
+        </ul>
+
+        <div className="hidden sm:block">
+          <Table head={["Raqam", "Holati", "Qayerdan", "Qayerga", "Mahsulot", "Yaratdi", "Sana"]}>
+            {query.data?.results.map((transfer) => {
+              const status = transferStatuses[transfer.status];
+              const unresolved = transfer.items.some((item) => item.difference && !item.resolution);
+              return (
+                <tr key={transfer.id}>
+                  <td className="whitespace-nowrap"><Link href={`/erp/transfers/${transfer.id}`} className="font-semibold hover:text-accent">{transfer.number}</Link></td>
+                  <td>
+                    <Badge tone={status.tone} dot>{status.label}</Badge>
+                    {unresolved && <span className="mt-1 block"><Badge tone="danger">Farq bor</Badge></span>}
+                  </td>
+                  <td className="min-w-36">{transfer.source_name}</td>
+                  <td className="min-w-36">{transfer.destination_name}</td>
+                  <td className="whitespace-nowrap tabular-nums">{transfer.items.length} xil</td>
+                  <td>{transfer.created_by_name}</td>
+                  <td className="whitespace-nowrap tabular-nums">{formatDateTime(transfer.created_at)}</td>
+                </tr>
+              );
+            })}
+          </Table>
+        </div>
         <Pager data={query.data} page={filters.page} onPage={(page) => set({ page })} />
       </DataState>
       {creating && <CreateDialog onClose={() => setCreating(false)} />}

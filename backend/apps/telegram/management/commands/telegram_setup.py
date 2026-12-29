@@ -25,7 +25,16 @@ class Command(BaseCommand):
                 "setChatMenuButton",
                 menu_button={"type": "web_app", "text": "Do'kon", "web_app": {"url": f"{site}/tg"}},
             )
-            client.call("setMyCommands", commands=[{"command": "start", "description": "Ochish"}])
+            client.call(
+                "setMyCommands",
+                commands=[
+                    {"command": "start", "description": "Do'konni ochish"},
+                    {"command": "katalog", "description": "Mebellar katalogi"},
+                    {"command": "aksiyalar", "description": "Chegirma va aksiyalar"},
+                    {"command": "buyurtma", "description": "Buyurtmalar holati"},
+                    {"command": "aloqa", "description": "Manzil va telefon"},
+                ],
+            )
         except client.TelegramError as error:
             raise CommandError(str(error)) from error
         for key, value in services.status().items():

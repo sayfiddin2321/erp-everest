@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.common.exceptions import Conflict
 from apps.inventory import services
 from apps.inventory.models import StockBalance, StockLot, StockMovement
-from apps.locations.models import Warehouse
+from apps.locations.models import Branch, Warehouse
 
 
 def on_hand(warehouse, variant):
@@ -327,3 +327,20 @@ def test_warehouse_with_stock_cannot_be_closed(admin, as_user, branch, make_vari
     client = as_user(admin)
     for path in (f"warehouses/{extra.pk}", f"branches/{branch.pk}"):
         assert client.patch(f"/api/v1/{path}/", {"is_active": False}).status_code == 400
+
+
+def test_stock_places_lists_all_visible_warehouses_for_employee(employee, as_user, branch, warehouse):
+    other_branch = Branch.objects.create(name="Yunusobod", code="YUN")
+    other_wh = Warehouse.objects.create(branch=other_branch, name="Asosiy ombor")
+    grant(employee, "stock.view", "stock.view_all")
+    response = as_user(employee).get("/api/v1/inventory/stock/places/")
+    assert response.status_code == 200, response.data
+    by_id = {row["id"]: row for row in response.data}
+    assert by_id[warehouse.pk]["is_own"] is True
+    assert by_id[other_wh.pk]["is_own"] is False
+
+    employee.granted_permissions = ["stock.view"]
+    employee.save(update_fields=["granted_permissions"])
+    narrow = as_user(employee).get("/api/v1/inventory/stock/places/")
+    assert narrow.status_code == 200
+    assert [row["id"] for row in narrow.data] == [warehouse.pk]

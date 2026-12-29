@@ -157,7 +157,21 @@ function buildPrintHtml(sale: SaleDetail, format: Format, info?: StoreInfo): str
 </body></html>`;
 }
 
-function printHtml(html: string) {
+interface NativeWindows {
+  EverestAndroid?: { printHtml?: (html: string, jobName: string) => void };
+  everestDesktop?: { printHtml?: (html: string) => Promise<boolean> };
+}
+
+function printHtml(html: string, jobName: string) {
+  const win = window as unknown as NativeWindows;
+  if (win.EverestAndroid?.printHtml) {
+    win.EverestAndroid.printHtml(html, jobName);
+    return;
+  }
+  if (win.everestDesktop?.printHtml) {
+    void win.everestDesktop.printHtml(html);
+    return;
+  }
   const frame = document.createElement("iframe");
   frame.style.position = "fixed";
   frame.style.right = "0";
@@ -265,7 +279,7 @@ export function ReceiptModal({ sale, onClose }: { sale: SaleDetail; onClose: () 
 
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="secondary" className="rounded-full" onClick={onClose}>Yopish</Button>
-          <Button className="rounded-full px-6" onClick={() => printHtml(buildPrintHtml(sale, format, info.data))}>
+          <Button className="rounded-full px-6" onClick={() => printHtml(buildPrintHtml(sale, format, info.data), `Chek ${sale.number}`)}>
             <Printer size={16} aria-hidden /> Chop etish
           </Button>
         </div>

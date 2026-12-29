@@ -1,0 +1,101 @@
+name: Build Android APK & Windows Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_url:
+        description: "Yagona server manzili (masalan: https://erp.everestmebel.uz)"
+        required: true
+        default: "https://erp.everestmebel.uz"
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  android-apk:
+    name: Android APK (Play Market'siz)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Java 21 (Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install mobile dependencies
+        working-directory: apps/mobile
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Sync server URL & generate Android project
+        working-directory: apps/mobile
+        env:
+          EVEREST_SERVER_URL: ${{ github.event.inputs.server_url }}
+        run: |
+          node scripts/sync-config.mjs
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+          npx capacitor-assets generate --android --iconBackgroundColor '#121315' --iconBackgroundColorDark '#121315' --splashBackgroundColor '#121315' --splashBackgroundColorDark '#121315'
+
+      - name: Build Android APK
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Everest-ERP.apk
+
+      - name: Upload Everest-ERP.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: Everest-ERP-Android-APK
+          path: apps/mobile/Everest-ERP.apk
+
+  windows-desktop:
+    name: Windows Desktop (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Install desktop dependencies
+        working-directory: apps/desktop
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Sync server URL & build Windows EXE
+        working-directory: apps/desktop
+        env:
+          EVEREST_SERVER_URL: ${{ github.event.inputs.server_url }}
+        run: |
+          node scripts/sync-config.mjs
+          pnpm run build:win
+
+      - name: Upload Windows Installer & Portable EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Everest-ERP-Windows-Desktop
+          path: |
+            apps/desktop/dist/*.exe

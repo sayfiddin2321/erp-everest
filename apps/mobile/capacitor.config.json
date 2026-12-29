@@ -1,0 +1,17 @@
+{
+  "appId": "uz.everestmebel.erp",
+  "appName": "EVEREST ERP",
+  "webDir": "www",
+  "backgroundColor": "#121315",
+  "server": {
+    "url": "http://localhost:3000/erp/login",
+    "cleartext": true,
+    "androidScheme": "http",
+    "errorPath": "index.html"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

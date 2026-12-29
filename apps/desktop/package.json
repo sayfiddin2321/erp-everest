@@ -1,0 +1,58 @@
+{
+  "name": "everest-erp-desktop",
+  "version": "1.0.0",
+  "description": "EVEREST MEBEL — Windows Desktop ERP ilovasi",
+  "main": "main.js",
+  "author": "EVEREST MEBEL",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "sync-config": "node scripts/sync-config.mjs",
+    "build:win": "node scripts/sync-config.mjs && electron-builder --win",
+    "build:portable": "node scripts/sync-config.mjs && electron-builder --win portable"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "uz.everestmebel.erp",
+    "productName": "EVEREST ERP",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "runtime-config.json",
+      "assets/**/*"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "Everest-ERP-${version}-Portable.${ext}"
+    },
+    "nsis": {
+      "artifactName": "Everest-ERP-${version}-Setup.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "EVEREST ERP"
+    }
+  }
+}

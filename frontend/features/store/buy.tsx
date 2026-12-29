@@ -152,8 +152,8 @@ export function Buy({
           </fieldset>
         )}
 
-        {/* Sticky Purchase Action Bar */}
-        <div className="mt-6 flex flex-wrap items-center gap-2.5 max-sm:frosted max-sm:sticky max-sm:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-sm:z-20 max-sm:-mx-5 max-sm:border-y max-sm:border-line max-sm:px-5 max-sm:py-3">
+        {/* Purchase Action Bar */}
+        <div className="mt-6 flex flex-wrap items-center gap-2.5">
           <QuantityInput
             label={name}
             value={quantity}
