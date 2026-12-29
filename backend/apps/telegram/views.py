@@ -22,9 +22,9 @@ from apps.common.idempotency import idempotent
 from apps.orders.models import Order
 from apps.orders.store import PublicView, TrackedOrderSerializer
 
-from . import bot, client, services
+from . import bot, client, runtime, services
 from .initdata import LOGIN_MAX_AGE, InvalidInitData, verify
-from .models import ChannelPost, Kind, TelegramAccount
+from .models import ChannelPost, Kind, TelegramAccount, TelegramSettings
 from .notify import ELIGIBLE
 from .serializers import (
     BotStatusSerializer,
@@ -36,6 +36,7 @@ from .serializers import (
     StorePostedSerializer,
     StorePostSerializer,
     TelegramSessionSerializer,
+    TelegramSettingsSerializer,
 )
 
 
@@ -66,7 +67,7 @@ class TelegramLoginView(PublicAuthView):
 
 def webhook_secret() -> str:
     """Tokendan hosil qilinadi, alohida sozlama kerak emas."""
-    return hashlib.sha256(f"webhook:{settings.TELEGRAM_BOT_TOKEN}".encode()).hexdigest()
+    return services.webhook_secret()
 
 
 class WebhookView(PublicView):
@@ -168,6 +169,67 @@ class ChannelViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         post = services.post_product(int(product_id), request.user)
         audit.record(request, "telegram.product_post", post.product)
         return Response(ChannelPostSerializer(post).data)
+
+
+class TelegramSettingsView(APIView):
+    """Super Admin Telegram bot token, username, kanal va sayt manzilini istalgan payt o'zgartiradi."""
+
+    permission_classes = [IsSuperAdmin]
+
+    def _serialize(self, row: TelegramSettings) -> dict:
+        token = runtime.bot_token()
+        return {
+            "has_token": bool(token),
+            "token_preview": runtime.mask_token(token),
+            "bot_username": row.bot_username or runtime.bot_username(),
+            "app_name": row.app_name or runtime.app_name(),
+            "channel": row.channel or runtime.channel(),
+            "site_url": row.site_url,
+            "effective_site_url": runtime.site_url(),
+        }
+
+    @extend_schema(responses=TelegramSettingsSerializer)
+    def get(self, request):
+        return Response(self._serialize(TelegramSettings.load()))
+
+    @extend_schema(request=TelegramSettingsSerializer, responses=TelegramSettingsSerializer)
+    @transaction.atomic
+    def patch(self, request):
+        form = TelegramSettingsSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        row = TelegramSettings.load()
+        changed: dict[str, object] = {}
+        if data.get("clear_token"):
+            row.bot_token = ""
+            changed["bot_token"] = "cleared"
+        elif data.get("bot_token"):
+            row.bot_token = data["bot_token"].strip()
+            changed["bot_token"] = "updated"
+        for field in ("bot_username", "app_name", "channel", "site_url"):
+            if field in data:
+                value = data[field].strip()
+                if field == "bot_username":
+                    value = value.lstrip("@")
+                if field == "site_url":
+                    value = value.rstrip("/")
+                setattr(row, field, value)
+                changed[field] = value
+        row.save()
+        audit.record(request, "telegram.settings_update", row, changed)
+        return Response(self._serialize(row))
+
+
+class TelegramSetupView(APIView):
+    """Super Admin 1 bosishda webhook, Do'kon menyu tugmasi va buyruqlarni ulaydi."""
+
+    permission_classes = [IsSuperAdmin]
+
+    @extend_schema(request=None, responses=BotStatusSerializer)
+    def post(self, request):
+        result = services.setup_bot()
+        audit.record(request, "telegram.setup", TelegramSettings.load(), {"bot": result["bot"]})
+        return Response(BotStatusSerializer(result).data)
 
 
 # ---------- Mijoz (Mini App do'kon rejimi)

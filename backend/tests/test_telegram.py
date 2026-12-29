@@ -499,3 +499,54 @@ def test_bot_reply_keyboard_and_commands(telegram, employee):
     assert update(message("/start", telegram_id=902)).status_code == 200
     staff_rows = telegram.sent(902)[-1]["reply_markup"]["keyboard"]
     assert staff_rows[0][0]["web_app"]["url"] == "https://mebel.test/tg?to=/erp/dashboard"
+
+
+def test_dynamic_telegram_settings_from_admin_api_and_django_admin(admin, employee, as_user, monkeypatch, settings):
+    settings.TELEGRAM_BOT_TOKEN = ""
+    settings.TELEGRAM_BOT_USERNAME = ""
+    settings.TELEGRAM_CHANNEL = ""
+    settings.SITE_URL = "http://localhost:3000"
+    fake = FakeTelegram()
+    monkeypatch.setattr(client, "_request", fake)
+
+    # Oddiy xodim o'zgartira olmaydi
+    assert as_user(employee).get("/api/v1/telegram/settings/").status_code == 403
+    assert as_user(employee).patch("/api/v1/telegram/settings/", {"bot_username": "x"}, format="json").status_code == 403
+
+    boss = as_user(admin)
+    saved = boss.patch(
+        "/api/v1/telegram/settings/",
+        {
+            "bot_token": "999999:DYNAMIC-TOKEN-1234",
+            "bot_username": "@everest_live_bot",
+            "app_name": "shop",
+            "channel": "@everest_channel",
+            "site_url": "https://erp.everestmebel.uz",
+        },
+        format="json",
+    )
+    assert saved.status_code == 200, saved.data
+    assert saved.data["has_token"] is True
+    assert "999999" in saved.data["token_preview"] and "DYNAMIC-TOKEN" not in saved.data["token_preview"]
+    assert saved.data["bot_username"] == "everest_live_bot"
+    assert client.enabled() is True
+    assert client.app_link() == "https://t.me/everest_live_bot/shop?startapp"
+
+    # 1 bosishda webhook, menyu va buyruqlarni ulash
+    setup_res = boss.post("/api/v1/telegram/settings/setup/")
+    assert setup_res.status_code == 200, setup_res.data
+    called = dict(fake.calls)
+    assert called["setWebhook"]["url"] == "https://erp.everestmebel.uz/api/v1/telegram/webhook/"
+    assert called["setChatMenuButton"]["menu_button"]["web_app"]["url"] == "https://erp.everestmebel.uz/tg"
+
+    # Django Admin'da TelegramSettings ham, barcha bo'limlar ham ochiladi
+    from django.test import Client
+
+    admin.is_superuser = True
+    admin.save(update_fields=["is_superuser"])
+    browser = Client()
+    browser.force_login(admin)
+    assert browser.get("/admin/").status_code == 200
+    assert browser.get("/admin/telegram/telegramsettings/").status_code == 200
+    assert browser.get("/admin/sales/sale/").status_code == 200
+    assert browser.get("/admin/catalog/product/").status_code == 200

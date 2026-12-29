@@ -16,6 +16,9 @@ const config: NextConfig = {
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${backend}/api/:path*/` },
+      { source: "/admin/:path*", destination: `${backend}/admin/:path*/` },
+      { source: "/admin", destination: `${backend}/admin/` },
+      { source: "/static/:path*", destination: `${backend}/static/:path*` },
       { source: "/media/:path*", destination: `${backend}/media/:path*` },
     ];
   },

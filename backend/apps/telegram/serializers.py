@@ -62,3 +62,17 @@ class StorePostSerializer(serializers.Serializer):
 
 class StorePostedSerializer(serializers.Serializer):
     pinned = serializers.BooleanField()
+
+
+class TelegramSettingsSerializer(serializers.Serializer):
+    bot_token = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, write_only=True
+    )
+    clear_token = serializers.BooleanField(required=False, default=False, write_only=True)
+    has_token = serializers.BooleanField(read_only=True)
+    token_preview = serializers.CharField(read_only=True)
+    bot_username = serializers.CharField(max_length=64, required=False, allow_blank=True)
+    app_name = serializers.CharField(max_length=64, required=False, allow_blank=True)
+    channel = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    site_url = serializers.URLField(required=False, allow_blank=True)
+    effective_site_url = serializers.CharField(read_only=True)

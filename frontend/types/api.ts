@@ -513,6 +513,16 @@ export interface BotStatus {
   app_link: string;
 }
 
+export interface TelegramConfig {
+  has_token: boolean;
+  token_preview: string;
+  bot_username: string;
+  app_name: string;
+  channel: string;
+  site_url: string;
+  effective_site_url: string;
+}
+
 export interface ChannelPost {
   id: number;
   product: number | null;

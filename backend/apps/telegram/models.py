@@ -1,6 +1,31 @@
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
+from django.db.models import Q
+
+
+class TelegramSettings(models.Model):
+    """Telegram bot va kanal sozlamalari (bazada doim 1 ta qator).
+    Bo'sh qoldirilgan maydonlar serverdagi `.env` qiymatidan olinadi."""
+
+    bot_token = models.CharField("Bot token (@BotFather)", max_length=255, blank=True)
+    bot_username = models.CharField("Bot username (@ belgisiz)", max_length=64, blank=True)
+    app_name = models.CharField("Mini App qisqa nomi", max_length=64, blank=True)
+    channel = models.CharField("Telegram kanal (@kanal yoki ID)", max_length=120, blank=True)
+    site_url = models.URLField("Sayt HTTPS manzili (ixtiyoriy)", blank=True)
+    updated_at = models.DateTimeField("Yangilangan", auto_now=True)
+
+    class Meta:
+        verbose_name = "Telegram bot sozlamasi"
+        verbose_name_plural = "Telegram bot sozlamalari"
+        constraints = [models.CheckConstraint(condition=Q(pk=1), name="telegram_settings_single")]
+
+    def __str__(self):
+        return f"Telegram sozlamalari (@{self.bot_username})" if self.bot_username else "Telegram sozlamalari"
+
+    @classmethod
+    def load(cls) -> "TelegramSettings":
+        return cls.objects.get_or_create(pk=1)[0]
 
 
 class Kind(models.TextChoices):

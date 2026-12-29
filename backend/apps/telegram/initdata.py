@@ -10,8 +10,9 @@ import time
 from dataclasses import dataclass
 from urllib.parse import parse_qsl
 
-from django.conf import settings
 from rest_framework import exceptions
+
+from . import runtime
 
 LOGIN_MAX_AGE = 60 * 60
 STORE_MAX_AGE = 24 * 60 * 60
@@ -37,7 +38,7 @@ def signature(fields: dict[str, str], token: str) -> str:
 
 
 def verify(raw: str, max_age: int) -> TelegramUser:
-    token = settings.TELEGRAM_BOT_TOKEN
+    token = runtime.bot_token()
     if not token or len(raw) > 8192:
         raise InvalidInitData()
     try:

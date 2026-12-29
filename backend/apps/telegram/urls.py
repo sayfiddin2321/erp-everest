@@ -10,6 +10,8 @@ urlpatterns = [
     path("auth/telegram/", views.TelegramLoginView.as_view()),
     path("telegram/webhook/", views.WebhookView.as_view()),
     path("telegram/link/", views.LinkView.as_view()),
+    path("telegram/settings/", views.TelegramSettingsView.as_view()),
+    path("telegram/settings/setup/", views.TelegramSetupView.as_view()),
     path("store/telegram/orders/", views.MyOrdersView.as_view()),
     path("store/telegram/allow/", views.AllowMessagesView.as_view()),
     *router.urls,

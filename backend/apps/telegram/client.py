@@ -6,7 +6,7 @@ import urllib.request
 from urllib.parse import quote
 from uuid import uuid4
 
-from django.conf import settings
+from . import runtime
 
 
 class TelegramError(Exception):
@@ -17,7 +17,7 @@ class TelegramError(Exception):
 
 
 def enabled() -> bool:
-    return bool(settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_BOT_USERNAME)
+    return bool(runtime.bot_token() and runtime.bot_username())
 
 
 def _multipart(fields: dict, name: str, content: bytes) -> tuple[bytes, str]:
@@ -38,7 +38,7 @@ def _multipart(fields: dict, name: str, content: bytes) -> tuple[bytes, str]:
 
 def _request(method: str, body: bytes, content_type: str, timeout: int) -> dict:
     request = urllib.request.Request(
-        f"https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}/{method}",
+        f"https://api.telegram.org/bot{runtime.bot_token()}/{method}",
         body,
         {"Content-Type": content_type},
     )
@@ -71,24 +71,25 @@ def call(method: str, *, photo: bytes | None = None, timeout: int = 10, wait: in
 
 def app_link(start: str = "") -> str:
     """Kanal postidagi havola: Telegram u yerda `web_app` tugmasini qo'llamaydi."""
-    app = f"/{settings.TELEGRAM_APP_NAME}" if settings.TELEGRAM_APP_NAME else ""
-    return f"https://t.me/{settings.TELEGRAM_BOT_USERNAME}{app}?startapp{start and f'={start}'}"
+    name = runtime.app_name()
+    app = f"/{name}" if name else ""
+    return f"https://t.me/{runtime.bot_username()}{app}?startapp{start and f'={start}'}"
 
 
 def app_url(path: str = "") -> str:
-    return f"{settings.SITE_URL}/tg{path and f'?to={quote(path)}'}"
+    return f"{runtime.site_url()}/tg{path and f'?to={quote(path)}'}"
 
 
 def app_button(text: str, path: str = "") -> dict:
     """Shaxsiy chatdagi tugma. Telegram faqat HTTPS manzilni qabul qiladi."""
-    if not settings.SITE_URL.startswith("https://"):
+    if not runtime.site_url().startswith("https://"):
         return {}
     return {"reply_markup": {"inline_keyboard": [[{"text": text, "web_app": {"url": app_url(path)}}]]}}
 
 
 def menu_keyboard(staff: bool = False) -> dict:
     """Kiritish qatori yonidagi 4 ta to'rtburchak (Reply Keyboard) tugmalari."""
-    https = settings.SITE_URL.startswith("https://")
+    https = runtime.site_url().startswith("https://")
 
     def btn(text: str, path: str = "") -> dict:
         if path and https:
