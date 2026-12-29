@@ -5,7 +5,6 @@ import type { FormEvent } from "react";
 
 import { Alert, Button, PageHeader, TextField } from "@/components/ui";
 import { useAuth } from "@/features/auth/auth-provider";
-import { TwoFactorCard } from "@/features/auth/two-factor";
 import { TelegramAccount } from "@/features/telegram/account";
 import { ApiError, changePassword } from "@/lib/api";
 
@@ -63,7 +62,6 @@ export default function ProfilePage() {
             Parolni almashtirish
           </Button>
         </form>
-        <TwoFactorCard />
         <TelegramAccount />
       </div>
     </>

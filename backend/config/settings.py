@@ -221,8 +221,8 @@ SIMPLE_JWT = {
     # Parol o'zgarsa, eski access tokenlar ham darhol yaroqsiz bo'ladi.
     "CHECK_REVOKE_TOKEN": True,
 }
-# Super Admin ikki bosqichli kirishni yoqmaguncha ERP ma'lumotlari ochilmaydi.
-REQUIRE_2FA = env_bool("REQUIRE_2FA", not DEBUG)
+# 2FA sukut bo'yicha o'chiq (xohlasangiz .env da REQUIRE_2FA=true qilib yoqish mumkin).
+REQUIRE_2FA = env_bool("REQUIRE_2FA", False)
 REFRESH_COOKIE_NAME = "everest_refresh"
 REFRESH_COOKIE_PATH = "/api/v1/auth/"
 

@@ -16,6 +16,11 @@ class AdminLoginForm(AdminAuthenticationForm):
         widget=forms.TextInput(attrs={"autocomplete": "one-time-code"}),
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not settings.REQUIRE_2FA:
+            self.fields["code"].widget = forms.HiddenInput()
+
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
         if not two_factor.enabled(user):
